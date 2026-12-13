@@ -1,0 +1,67 @@
+# Slides y material del curso (copyright / ficheros pesados)
+slides/
+slides-md/
+*.pptx
+*.ppt
+*.key
+
+# Datasets externos descargables (recrear con: .venv/bin/python -m shared.data.fetch --all)
+/data/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+
+# Entornos virtuales y secretos (recrear con: uv pip install -r requirements.txt)
+.venv/
+venv/
+.env
+.env.*
+uv.lock
+
+# Cachés de herramientas y tests
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+.mplconfig/
+
+# Artefactos temporales de LaTeX (se conservan *.tex, *.sty y *.pdf)
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.nav
+*.snm
+*.vrb
+
+# Descargas temporales de vídeo / subtítulos
+*.vtt
+*.srt
+*.mp4
+*.mkv
+*.webm
+*.mp3
+*.m4a
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.zed/
+*.swp
+*.swo
+*.bak
+*~

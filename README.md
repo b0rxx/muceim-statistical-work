@@ -1,0 +1,141 @@
+<div align="center">
+  <a href="https://github.com/b0rxx">
+    <img src="https://github.com/b0rxx.png" alt="b0rxx" width="120" />
+  </a>
+
+  <h1>muceim-statistical-work</h1>
+  <h3>Statistical Learning / Machine Learning II — TRA + LAB (MUCEIM · UPV)</h3>
+
+  <p>
+    <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11" />
+    <img src="https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=flat-square&logo=scikitlearn&logoColor=white" alt="scikit-learn" />
+    <img src="https://img.shields.io/badge/XGBoost%20%7C%20LGBM%20%7C%20CatBoost-ready-2e7d32?style=flat-square" alt="Boosting stack" />
+    <img src="https://img.shields.io/badge/LaTeX-Tectonic-008080?style=flat-square&logo=latex&logoColor=white" alt="LaTeX Tectonic" />
+    <img src="https://img.shields.io/badge/pytest-passing-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" />
+    <img src="https://img.shields.io/badge/Ruff-0_errors-242424?style=flat-square&logo=ruff&logoColor=white" alt="Ruff" />
+  </p>
+
+  <p>
+    Código SOLID, experimentos reproducibles, pipelines anti-leakage e informes científicos (formato ICSO-UPV / MDPI) para <strong>Statistical Learning / Machine Learning II</strong>.<br />
+    Un único <code>.venv</code> compartido, núcleo común en <code>shared/</code> y seguimiento en vivo de las <strong>33 actividades</strong> del curso.
+  </p>
+</div>
+
+---
+
+## Índice
+
+- [Resumen de estado](#resumen-de-estado)
+- [Checklist de tareas — Compañero A (Persona 1)](#checklist-de-tareas--compañero-a-persona-1)
+- [Checklist de tareas — Compañero B (Persona 2)](#checklist-de-tareas--compañero-b-persona-2)
+- [Tareas comunes y entrega final](#tareas-comunes-y-entrega-final)
+- [Cómo funciona la arquitectura](#cómo-funciona-la-arquitectura)
+- [Estructura](#estructura)
+- [Primeros pasos](#primeros-pasos)
+- [Autor](#autor)
+
+## Resumen de estado
+
+- **Compañero A (`@b0rxx`, Persona 1)** — **0/18 actividades** (`PENDING`; 61 pts — Supervisado Ensembles `01`–`03d` + Series Temporales `08a`–`08d`).
+- **Compañero B (Persona 2)** — **0/15 actividades** (`PENDING`; 64 pts — Clustering `04`–`6b` + Reducción de Dimensionalidad `07`–`07b`).
+- **Auditoría Drive + OCR** — **33/33 actividades verificadas** sobre las 22 presentaciones `.pptx` (755 diapositivas, 407 enriquecidas con Apple Vision OCR).
+
+> El desglose sub-tarea a sub-tarea de las 33 actividades vive en [`exercises.md`](exercises.md).
+
+## Checklist de tareas — Compañero A (Persona 1)
+
+### Bloque A1 — Ensemble Learning & Bagging (`01`, `02`, `02c`)
+
+- [ ] **`PENDING` · Acts. 1–3 (`01`) — Intro to Ensemble Learning** · `01/ensemble-intro/` — Bias-Variance, Bootstrap/Bagging/Boosting/Diversity, Voting & Stacking + aplicaciones empresariales y ética.
+- [ ] **`PENDING` · Acts. 4–6 (`02`) — Bagging Techniques: RF & ET** · `02/bagging-rf-et/` — Bootstrap & CLT, Random Forest vs. Extra Trees (clasificación y regresión), optimización (FI, CV, ES, OOB, Grid/Random Search) + 6 vídeos.
+- [ ] **`PENDING` · Act. 7 (`02c`) — Project: Customer Classification (Paper 3 págs.)** · `02c/customer-classification/` — Comparativa de clasificadores y tiempos sobre `BBDD_V7_SINCO_SoftImputer.csv` vs. Soriano et al. (2024) + opcional Solly et al. (2026).
+
+### Bloque A2 — Boosting & Proyectos Supervisados (`03`, `03c`, `03d`)
+
+- [ ] **`PENDING` · Acts. 8–10 (`03`) — Boosting Methods** · `03/boosting-methods/` — AdaBoost, Gradient Boosting, XGBoost, LightGBM, CatBoost, optimización, desbalanceo, CV + ES, categóricas + 2 vídeos.
+- [ ] **`PENDING` · Act. 11 (`03c`) — Project: Losses Prediction** · `03c/losses-prediction/` — Resúmenes de Lemke (2025) y Men (2025) + arquitectura híbrida clasificación 3 clases + regresión pérdida parcial (`KingstonHotel` cat bond).
+- [ ] **`PENDING` · Act. 12 (`03d`) — Project: Dynamic Pricing** · `03d/dynamic-pricing/` — Resumen de Juan et al. (2025) + opcional linealización de modelo ML no lineal y análisis de tiempos.
+
+### Bloque A3 — Series Temporales (`08a`, `08b`, `08c`, `08d`)
+
+- [ ] **`PENDING` · Act. 13 (`08a`, Opcional) — Preprocessing TS Data with Python** · `08a/ts-preprocessing/` — Fechas pandas, `shift`, tasas de crecimiento, `asfreq`/`resample` + comparativa GenAI.
+- [ ] **`PENDING` · Acts. 14–15 (`08b`, Opcionales) — TSA 101 & Exponential Smoothing** · `08b/tsa-exp-smoothing/` — Descomposición clásica, medias móviles, MAD/MSD/MAPE, SES, Holt y Holt-Winters.
+- [ ] **`PENDING` · Acts. 16–17 (`08c`, Opcionales) — ARIMA & SARIMAX Models** · `08c/tsa-arima-sarimax/` — ACF/PACF, ADF, Box-Jenkins, selección `auto_arima`, SARIMA, SARIMAX + vídeo.
+- [ ] **`PENDING` · Act. 18 (`08d`) — Project: AQUAWISE Forecasting Models** · `08d/aquawise-forecasting/` — Resumen AQUAWISE, contenedor Docker propio + mejora de modelos base sobre `meter_data_test.csv`.
+
+## Checklist de tareas — Compañero B (Persona 2)
+
+### Bloque B1 — Clustering, K-Means & HC (`04`, `05`, `05b`, `05c`)
+
+- [ ] **`PENDING` · Acts. 19–22 (`04`) — Intro to Clustering** · `04/clustering-intro/` — K-Means, HC/DBSCAN, GMM/EM (+ 3 vídeos) y caso práctico de negocio + presentación 5–7 min.
+- [ ] **`PENDING` · Acts. 23–24 (`05`) — K-means & Hierarchical Clustering** · `05/kmeans-hc/` — Codo/silueta/gap, segmentación, compresión de color + paper 3 págs. Biased-Randomized Ward (+ 2 vídeos).
+- [ ] **`PENDING` · Act. 25 (`05b`) — Project: Clustering by Sales Over Time** · `05b/sales-clustering/` — Análisis K-Means + silhouette + PCA sobre `store_sales_over_time.csv`, mejora de $k$ y comparativa con HC.
+- [ ] **`PENDING` · Act. 26 (`05c`) — Project: Call for AI Projects** · `05c/ai-call-proposal/` — Propuesta detallada para convocatoria IA 2025 alineada con consorcio UPV/i2Cat/UPC/UOC.
+
+### Bloque B2 — Density-Based Clustering (`06`, `6b`)
+
+- [ ] **`PENDING` · Acts. 27–28 (`06`) — Density-Based Clustering** · `06/density-clustering/` — DBSCAN (`eps`, `MinPts`), absentismo con t-SNE + vídeo + caso práctico de negocio.
+- [ ] **`PENDING` · Act. 29 (`6b`) — Project: DBSCAN for the VRP** · `06b/dbscan-vrp/` — Estrategia *cluster-first / route-second* en instancias Kelly + opcional comparativa y gap vs. BKS.
+
+### Bloque B3 — Reducción de Dimensionalidad (`07`, `07b`)
+
+- [ ] **`PENDING` · Acts. 30–32 (`07`) — Dimensionality Reduction Techniques** · `07/dim-reduction/` — PCA/FA + otros métodos + vídeo, K-Means + PCA, t-SNE y SVD.
+- [ ] **`PENDING` · Act. 33 (`07b`) — Project: Dimensionality Reduction Applications** · `07b/dim-reduction-apps/` — PCA rostros, NMF `20newsgroups`, SVD MovieLens + extensión y mejora de un caso base.
+
+## Tareas comunes y entrega final
+
+- [x] **`DONE`** — Estructura SOLID, plantilla LaTeX MDPI ([`shared/paper/icso_paper.sty`](shared/paper/icso_paper.sty)), fetchers de datasets ([`shared/data/`](shared/data/)) y guía [`AGENTS.md`](AGENTS.md).
+- [ ] **`PENDING`** — Contribución individual y feedback personal del curso (obligatorio en Act. 33 / `07b`).
+- [ ] **`PENDING`** — Revisión cruzada A ↔ B e integración final del informe PDF para entrega.
+
+## Cómo funciona la arquitectura
+
+```mermaid
+flowchart LR
+  Data["shared/data/<br/>fetchers CLI -> data/ (git-ignored)"] -.-> Core
+  Core["shared/core + paper/<br/>SOLID · metrics · plotting · icso_paper"] --> Alg["shared/algorithms/<br/>ensembles/ · timeseries/ · clustering/ · dimred/"]
+  Alg --> A["Compañero A (Persona 1)<br/>01 · 02 · 02c · 03 · 03c · 03d · 08a–08d"]
+  Alg --> B["Compañero B (Persona 2)<br/>04 · 05 · 05b · 05c · 06 · 06b · 07 · 07b"]
+  Alg -.-> Tests["tests/ (pytest offline + ruff)"]
+```
+
+- **Sin duplicación**: contratos SOLID, evaluación (`shared/core/evaluation.py`), estilo 300 DPI (`shared/core/plotting.py`) y `icso_paper.sty` viven en `shared/`; **cada dominio agrupa sus módulos reutilizables en su propia carpeta** dentro de `shared/algorithms/`.
+- **Datasets pesados fuera de Git**: `data/` y `slides/` están en `.gitignore` y se poblan bajo demanda con `.venv/bin/python -m shared.data.fetch --all`.
+- **Guía para colaboradores y agentes**: leer [`AGENTS.md`](AGENTS.md) antes de añadir actividades.
+
+## Estructura
+
+```text
+statistical-work/
+├── AGENTS.md                     # Guía de arquitectura, convenciones SOLID y reglas para A / B y agentes IA
+├── exercises.md                  # Checklist detallado de las 33 actividades (reparto A / B)
+├── requirements.txt              # Dependencias únicas del .venv compartido
+├── pyproject.toml                # Configuración de pytest y ruff
+├── shared/
+│   ├── core/                     # Protocolos SOLID, evaluación, resultados, IO/CSV y plotting 300 DPI
+│   ├── data/                     # Fetchers SOLID (insurance, hurricanes, timeseries, clustering, dimred)
+│   ├── algorithms/               # Módulos reutilizables por dominio (ensembles/, timeseries/, clustering/, dimred/)
+│   └── paper/icso_paper.sty      # Plantilla LaTeX compartida estilo MDPI Algorithms
+├── data/                         # [git-ignored] Datasets descargados vía: python -m shared.data.fetch --all
+├── presentations/                # Presentaciones de clase
+└── tests/                        # Tests unitarios offline (pytest)
+```
+
+## Primeros pasos
+
+```bash
+# 1. Crear el entorno virtual compartido e instalar dependencias
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+
+# 2. Poblar datasets (desde slides/Data Files o Google Drive)
+.venv/bin/python -m shared.data.fetch --all
+
+# 3. Verificar tests offline y linter
+MPLCONFIGDIR=/tmp/mpl .venv/bin/pytest -v
+.venv/bin/ruff check shared tests
+```
+
+## Autor
+
+Hecho por [@b0rxx](https://github.com/b0rxx) (Compañero A · Persona 1) para *Statistical Learning / Machine Learning II* (MUCEIM · UPV).

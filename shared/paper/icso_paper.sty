@@ -1,0 +1,122 @@
+% Reusable UPV / ICSO-style 3-page academic paper template
+% Modeled after Prof. Angel A. Juan's MDPI Algorithms publications (e.g., Arnau, Juan & Serra 2018)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{icso_paper}[2026/12/08 ICSO-UPV Academic Paper Style]
+
+\RequirePackage[a4paper,top=1.85cm,bottom=1.85cm,left=2.0cm,right=2.0cm,headheight=14pt]{geometry}
+\RequirePackage{mathpazo}
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{microtype}
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{xcolor}
+\RequirePackage{fancyhdr}
+\RequirePackage{lastpage}
+\RequirePackage{enumitem}
+\RequirePackage{titlesec}
+\RequirePackage{caption}
+\RequirePackage{float}
+\RequirePackage{xurl}
+\RequirePackage[hidelinks]{hyperref}
+
+\urlstyle{tt}
+\setlength{\emergencystretch}{3em}
+
+% Macro-safe inline code/path styling
+\newcommand{\code}[1]{{\small\ttfamily #1}}
+
+\definecolor{icsoblue}{HTML}{1F4E79}
+\definecolor{icsogray}{HTML}{475569}
+\definecolor{rulegray}{HTML}{CBD5E1}
+
+% Tight, clean section headings matching MDPI style
+\titleformat{\section}{\normalfont\fontsize{10.5}{12.5}\selectfont\bfseries\color{black}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\fontsize{9.8}{11.8}\selectfont\itshape\bfseries\color{black}}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt plus 2pt minus 2pt}{3pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 1pt minus 1pt}{2pt plus 1pt}
+
+% Captions matching MDPI Algorithms
+\captionsetup{font=footnotesize,labelfont=bf,skip=4pt}
+\captionsetup[table]{position=top}
+
+% Running headers and footers
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyhead[L]{\footnotesize\itshape Metaheuristic Optimization --- UPV (MUCEIM) \textbar{} TRA+LAB}
+\fancyhead[R]{\footnotesize \thepage\ of \pageref{LastPage}}
+
+% First page header style
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0.5pt}
+  \fancyhead[L]{\footnotesize\bfseries\color{icsoblue} ICSO-UPV Course Paper Series \normalfont\color{icsogray} --- Heuristic Algorithms in Transport and Finance}
+  \fancyhead[R]{\footnotesize\color{icsogray} 1 of \pageref{LastPage}}
+  \fancyfoot[L]{\scriptsize\color{icsogray}\itshape Academic deliverable (TRA+LAB) --- Team Member A --- Universitat Polit\`ecnica de Val\`encia (UPV)}
+  \fancyfoot[R]{\scriptsize\color{icsogray} December 2026}
+}
+
+% Compact lists and paragraph layout
+\setlength{\parindent}{1.1em}
+\setlength{\parskip}{1.5pt plus 1pt}
+\setlist[itemize]{nosep,leftmargin=1.4em,topsep=2pt}
+\setlist[enumerate]{nosep,leftmargin=1.5em,topsep=2pt}
+
+% Title / Abstract / Keywords block modeled directly after MDPI Algorithms
+\newcommand{\icsoheader}[5]{%
+  \thispagestyle{firstpage}
+  \noindent{\small\itshape\color{icsogray} Article \hfill #1}\par
+  \vspace{4pt}
+  \noindent{\fontsize{14.5}{17.5}\selectfont\bfseries\raggedright #2\par}
+  \vspace{5pt}
+  \noindent{\normalsize\bfseries Team Member A\textsuperscript{1,*}}\par
+  \vspace{2pt}
+  \noindent{\footnotesize\textsuperscript{1} Master's Degree in MUCEIM, Universitat Polit\`ecnica de Val\`encia (UPV), Alcoy / Valencia, Spain\par}
+  \noindent{\footnotesize\textsuperscript{*} Course: \textit{Metaheuristic Optimization --- Heuristic Algorithms in Transport and Finance} (Prof.\ Dr.\ Angel A.\ Juan). Source code: \code{#3}\par}
+  \vspace{5pt}
+  \noindent\textcolor{rulegray}{\rule{\linewidth}{0.5pt}}\par
+  \vspace{3pt}
+  \noindent{\small\textbf{Abstract:} #4\par}
+  \vspace{3pt}
+  \noindent{\small\textbf{Keywords:} #5\par}
+  \vspace{2pt}
+  \noindent\textcolor{rulegray}{\rule{\linewidth}{0.5pt}}\par
+  \vspace{4pt}
+}
+
+% Ruled pseudocode environment modeled after Algorithm 1 / 2 in Arnau, Juan & Serra (2018)
+\newenvironment{icsoalg}[1]{%
+  \begin{figure}[H]
+  \centering
+  \footnotesize
+  \noindent\rule{\linewidth}{0.9pt}\par
+  \vspace{2pt}
+  \noindent\textbf{#1}\par
+  \vspace{1pt}
+  \noindent\rule{\linewidth}{0.4pt}\par
+  \vspace{2pt}
+  \begin{enumerate}[label=\arabic*:,leftmargin=2.1em,itemsep=0.5pt,topsep=1pt]
+}{%
+  \end{enumerate}
+  \vspace{1pt}
+  \noindent\rule{\linewidth}{0.9pt}
+  \end{figure}
+}
+
+\newcommand{\algkw}[1]{\textbf{#1}}
+\newcommand{\algcmt}[1]{\hfill{\color{icsogray}$\triangleright$ \textit{#1}}}
+
+% Compact numbered bibliography matching MDPI
+\newenvironment{icsorefs}{%
+  \renewcommand{\refname}{\normalsize\bfseries References}%
+  \footnotesize
+  \begin{thebibliography}{15}
+  \setlength{\itemsep}{1pt}
+  \setlength{\parskip}{0pt}
+}{%
+  \end{thebibliography}
+}
