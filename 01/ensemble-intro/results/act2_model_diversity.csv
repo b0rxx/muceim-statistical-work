@@ -1,0 +1,7 @@
+model,type,test_accuracy,avg_pairwise_disagreement
+LR,Base learner,0.8333333333333334,0.0
+DT,Base learner,0.9,0.0
+KNN,Base learner,0.9277777777777778,0.0
+SVM,Base learner,0.9166666666666666,0.0
+Homogeneous Ensemble (4 identical DTs),Homogeneous,0.9,0.0
+Heterogeneous Soft Voting (LR+DT+kNN+SVM),Heterogeneous,0.9111111111111111,0.07962962962962962

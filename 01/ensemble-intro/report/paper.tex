@@ -1,0 +1,151 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Topic 01 (Acts.\ 1--3, pp.\ 13, 28, 44) --- Block A1}
+  {Foundations of Ensemble Learning: Empirical Bias--Variance Trade-Off, Bagging vs.\ Boosting, Model Diversity, Voting, Stacking, and Ethical Business Applications}
+  {01/ensemble-intro/}
+  {Ensemble learning systematically combines multiple predictive models to reduce generalization error beyond what single estimators achieve. This paper presents reproducible Python experiments structured around the three laboratory activities of Topic~01. First, an 80-trial Monte Carlo decomposition on the nonlinear regression target $f(x)=\sin(1.5x)+0.25x^2+\varepsilon$ ($\sigma=0.55$) empirically confirms the bias--variance trade-off: underfitting occurs at degree~1 ($\text{Bias}^2=0.939$, $\text{MSE}=1.294$), optimal balance at degree~5 ($\text{Bias}^2=0.002$, $\text{Var}=0.038$, $\text{MSE}=0.346 \approx \sigma^2$), and severe overfitting at degree~12 ($\text{Var}=6.731$, $\text{MSE}=7.137$). Second, parallel Bootstrap Bagging lowers test RMSE of a deep tree from $0.675$ to $0.608$ ($-9.9\%$) via variance averaging, whereas sequential AdaBoost ($0.545$) and Gradient Boosting ($0.549$) reduce error by up to $19.3\%$ through iterative bias correction; on interleaving half-moons, homogeneous replication yields $0\%$ disagreement and zero accuracy gain ($0.900$), while heterogeneous learners achieve $7.96\%$ pairwise disagreement and smoother decision boundaries. Third, on the Breast Cancer Wisconsin benchmark ($n=569, d=30$), Weighted Soft Voting ($\text{F1}=0.989$, $\text{AUC}=0.997$, $15.2$~ms) and 5-fold Stacking ($\text{CV5}=0.979$, $\text{Acc}=0.986$) match or outperform single trees ($0.944$) and standalone tree ensembles. Finally, five business applications beyond the lecture slides are documented alongside concrete ethical and EU AI Act governance safeguards.}
+  {ensemble learning; bias--variance trade-off; bagging; boosting; model diversity; stacking; AI ethics}
+
+\section{Introduction and Experimental Design}
+
+Single machine learning models face an unavoidable tension between underfitting complex patterns and memorizing sampling noise~\cite{hastie2009}. Ensemble learning (EL) mitigates this limitation by aggregating predictions across multiple base learners through parallel variance reduction (bagging), sequential residual correction (boosting), or learned meta-combination (voting and stacking)~\cite{zhou2012}. All code follows Clean Code and SOLID principles in \texttt{shared/\allowbreak{}algorithms/\allowbreak{}ensembles/\allowbreak{}} and \texttt{01/\allowbreak{}ensemble-intro/\allowbreak{}src/\allowbreak{}experiments.py} with fixed seed \texttt{42}, proper \texttt{StandardScaler} pipelines preventing data leakage, and automated verification via \texttt{pytest}.
+
+\section{Activity 1 (Slide 13): Bias, Variance, and the Complexity Trade-Off}
+
+For an estimator $\hat{f}(x)$ trained on random datasets $\mathcal{D}$ drawn from $y = f(x) + \varepsilon$ with $\mathbb{E}[\varepsilon]=0$ and $\text{Var}(\varepsilon)=\sigma^2$, expected squared error at $x$ decomposes into
+\begin{equation}
+  \mathbb{E}_{\mathcal{D},\varepsilon}\!\left[(y - \hat{f}(x))^2\right]
+  = \underbrace{\left(\mathbb{E}[\hat{f}(x)] - f(x)\right)^2}_{\text{Bias}^2}
+  + \underbrace{\mathbb{E}\!\left[\left(\hat{f}(x) - \mathbb{E}[\hat{f}(x)]\right)^2\right]}_{\text{Variance}}
+  + \underbrace{\sigma^2}_{\text{Irreducible noise}}.
+\end{equation}
+To verify this identity empirically, we simulate $T=80$ independent training sets ($n_{\text{train}}=65$, $x\in[-3,3]$, $\sigma=0.55$, $\sigma^2=0.3025$) for $f(x)=\sin(1.5x)+0.25x^2$ and fit regularized polynomial regressors (\texttt{Ridge}, $\alpha=10^{-6}$) of degree $d \in \{1,2,3,4,5,6,8,10,12,15\}$. Table~\ref{tab:bv} and Figure~\ref{fig:bv} show that training MSE decreases monotonically ($1.194 \to 0.240$), whereas test MSE traces a classic U-shaped curve reaching its minimum at $d=5$ ($\text{MSE}=0.346$, closely matching $\text{Bias}^2+\text{Var}+\sigma^2=0.342$). Beyond $d=8$, variance dominates completely ($6.731$ at $d=12$), causing severe overfitting despite near-zero bias.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Monte Carlo Bias$^2$--Variance decomposition across polynomial complexity ($80$ trials, $\sigma^2=0.3025$).}
+  \label{tab:bv}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.88}
+  \begin{tabular}{@{}lrrrrrl@{}}
+    \toprule
+    Degree & Train MSE & $\text{Bias}^2$ & Variance & $\sigma^2$ & Test MSE & Regime \\
+    \midrule
+    $d=1$  & 1.1938 & 0.9392 & 0.0542 & 0.3025 & 1.2935 & High Bias (Underfitting) \\
+    $d=3$  & 0.3552 & 0.0703 & 0.0272 & 0.3025 & 0.3969 & Mild Bias \\
+    \textbf{$d=5$} & \textbf{0.2822} & \textbf{0.0020} & \textbf{0.0379} & \textbf{0.3025} & \textbf{0.3458} & \textbf{Optimal Balance} \\
+    $d=8$  & 0.2671 & 0.0020 & 0.3051 & 0.3025 & 0.6174 & Onset of Overfitting \\
+    $d=12$ & 0.2460 & 0.0900 & 6.7309 & 0.3025 & 7.1374 & High Variance (Overfitting) \\
+    $d=15$ & 0.2401 & 0.1480 & 3.6155 & 0.3025 & 4.0826 & High Variance (Unstable) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.66\linewidth]{../figures/act1_bias_variance.png}
+  \caption{Activity~1: (a) underfitting ($d=1$), balanced ($d=5$), and overfitting ($d=15$) fits; (b) 80-trial empirical decomposition.}
+  \label{fig:bv}
+\end{figure}
+
+\section{Activity 2 (Slide 28): Bagging vs.\ Boosting and Model Diversity}
+
+\subsection{Parallel Variance Reduction vs.\ Sequential Bias Correction}
+On $n=240$ noisy samples of $f(x)$ ($65\%/35\%$ train/test split, $\sigma=0.50$), a single deep \texttt{DecisionTreeRegressor} ($\text{max\_depth}=8$) overfits strongly (Train RMSE $=0.247$, Test RMSE $=0.675$). Averaging $40$ bootstrap-sampled deep trees in parallel (\textbf{Manual Bagging}) stabilizes predictions and cuts Test RMSE to $0.608$ ($-9.9\%$, Figure~\ref{fig:bagboost}a). Conversely, sequential boosting with shallow weak learners ($\text{max\_depth}=3$) iteratively corrects residuals: \textbf{AdaBoost} ($50$ trees) achieves Test RMSE $=0.545$ ($-19.3\%$) and \textbf{Gradient Boosting} ($60$ trees, $\eta=0.08$) reaches $0.549$ ($-18.8\%$, Figure~\ref{fig:bagboost}b), illustrating why bagging primarily suppresses variance while boosting reduces bias.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.66\linewidth]{../figures/act2_bagging_vs_boosting.png}
+  \caption{Activity~2a: (a) 40 parallel bootstrap trees and their smooth bagged average; (b) sequential GBDT stages vs.\ AdaBoost.}
+  \label{fig:bagboost}
+\end{figure}
+
+\subsection{Model Diversity on Interleaving Half-Moons}
+On \texttt{make\_\allowbreak{}moons} ($n=600$, noise $=0.28$), Figure~\ref{fig:moons} contrasts a homogeneous ensemble of four identical depth-4 trees against a heterogeneous Soft Voting ensemble combining Logistic Regression (LR, acc $=0.833$), Decision Tree (DT, $0.900$), $k$-NN ($0.928$), and calibrated RBF-SVM ($0.917$). Replicating identical trees yields $0.00\%$ pairwise disagreement and zero improvement over a single tree ($0.900$). Introducing architectural diversity creates $7.96\%$ pairwise disagreement, smoothing the axis-aligned artifacts of DT and raising ensemble accuracy to $0.911$; notably, including a high-bias linear model (LR) slightly dampens unweighted voting compared to $k$-NN alone, highlighting that diversity must be paired with reasonable base competence or accuracy-based weighting~\cite{kuncheva2003}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.52\linewidth]{../figures/act2_model_diversity_moons.png}
+  \caption{Activity~2b: decision boundaries of four heterogeneous base models, a zero-diversity homogeneous tree ensemble, and heterogeneous soft voting on \texttt{make\_moons}.}
+  \label{fig:moons}
+\end{figure}
+
+\section{Activity 3 (Slide 44): Voting, Stacking, and Business Ethics}
+
+\subsection{Empirical Benchmark on Breast Cancer Wisconsin}
+We benchmark four scaled base learners (LR, DT, $k$-NN, calibrated RBF-SVM), three voting schemes (Hard, Soft, Weighted Soft $[1,1,2,3]$), 5-fold out-of-fold Stacking (LR meta-learner), Bagging (100-tree RF), and Boosting (100-tree GBDT) on \texttt{load\_\allowbreak{}breast\_\allowbreak{}cancer} ($n=569$, $30$ features, $75\%/25\%$ stratified split). Table~\ref{tab:act3} and Figure~\ref{fig:act3} show that Weighted Soft Voting achieves the highest hold-out F1 ($0.9890$) in just $15.2$~ms, while Soft Voting and Stacking tie for the best 5-fold CV accuracy ($0.9789$) with near-perfect ROC-AUC ($0.9973$), outperforming standalone DT ($0.9441$), RF ($0.9510$), and GBDT ($0.9580$) on this smooth, continuous feature space. Stacking incurs higher training latency ($99.3$~ms) due to internal 5-fold cross-validation needed to avoid meta-learner overfitting.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Performance and training time on Breast Cancer Wisconsin ($5$-fold CV on train; metrics on $25\%$ test).}
+  \label{tab:act3}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    Model & 5-Fold CV Acc & Test Acc & Test F1 & ROC-AUC & Fit (ms) & Family \\
+    \midrule
+    Logistic Regression (LR) & 0.9789 & 0.9860 & 0.9889 & 0.9977 & 2.0 & Base \\
+    Decision Tree (depth=4)  & 0.9272 & 0.9441 & 0.9556 & 0.9384 & 2.4 & Base \\
+    $k$-NN ($k=7$, scaled)   & 0.9648 & 0.9790 & 0.9836 & 0.9923 & 0.6 & Base \\
+    Calibrated RBF-SVM       & 0.9718 & 0.9790 & 0.9832 & 0.9981 & 9.1 & Base \\
+    \midrule
+    Hard Voting              & 0.9765 & 0.9860 & 0.9889 & ---    & 14.9 & Voting \\
+    Soft Voting              & \textbf{0.9789} & 0.9790 & 0.9836 & 0.9966 & 16.4 & Voting \\
+    \textbf{Weighted Soft Voting} & 0.9742 & \textbf{0.9860} & \textbf{0.9890} & 0.9971 & 15.2 & Voting \\
+    \textbf{Stacking (LR meta)} & \textbf{0.9789} & \textbf{0.9860} & 0.9889 & 0.9973 & 99.3 & Stacking \\
+    Bagging (RF, 100 trees)  & 0.9554 & 0.9510 & 0.9613 & 0.9939 & 71.1 & Bagging \\
+    Boosting (GBDT, 100)     & 0.9531 & 0.9580 & 0.9674 & 0.9914 & 177.1 & Boosting \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.66\linewidth]{../figures/act3_voting_stacking_benchmark.png}
+  \caption{Activity~3: (a) 5-fold CV accuracy and hold-out F1 across base learners and ensembles; (b) training time.}
+  \label{fig:act3}
+\end{figure}
+
+\subsection{Additional Business Applications and Ethical Considerations}
+Beyond the lecture examples (fraud, churn, medical imaging, recommenders, autonomous vehicles), Table~\ref{tab:ethics} documents five additional enterprise deployments of ensemble learning together with their key ethical risks and regulatory safeguards (GDPR Art.~22, EU AI Act~\cite{euaiact2024}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Additional business applications of Ensemble Learning and associated ethical/governance safeguards.}
+  \label{tab:ethics}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.92}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{8.2cm}@{}}
+    \toprule
+    Business Domain & Ensemble Approach & Ethical Risks \& Governance Safeguards \\
+    \midrule
+    Credit Scoring \& Fair Lending & GBDT/XGBoost + stacked bureau and cash-flow features. & Proxy discrimination (zip code/device); EU AI Act high-risk: mandate SHAP/LIME reasons, equalized-odds audits, and human appeal. \\
+    Industry 4.0 Predictive Maint. & Random Forest + CatBoost fusing IoT vibration/thermal streams. & Asymmetric safety risk on false negatives; output calibrated uncertainty bounds and fail-safe inspection overrides. \\
+    Renewable Grid Forecasting & Stacking of weather NWP, LightGBM, and autoregressive models. & Tail errors trigger inequitable dynamic tariffs or blackouts; enforce extreme-event calibration and energy-equity monitoring. \\
+    Actuarial Insurance Pricing & Balanced tree ensembles for pseudo-new risk~\cite{soriano2024}. & Hyper-granular pricing erodes risk pooling; enforce non-discrimination constraints and transparent rate-filing audits. \\
+    HR Screening \& Talent Analytics & Stacked models over structured CVs and skill tests. & Amplifies historical hiring bias (EU AI Act high-risk); require bias stress-testing, data minimization, and candidate disclosure. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Conclusions}
+
+Across three reproducible experiments, we verified that optimal model complexity balances bias and variance near the irreducible noise floor ($d=5$, $\text{MSE}=0.346$), that parallel bagging and sequential boosting address complementary error components ($-9.9\%$ vs.\ $-19.3\%$ test RMSE), that architectural diversity is indispensable for effective voting, and that Weighted Soft Voting and 5-fold Stacking deliver top accuracy ($\text{Acc}=0.986$, $\text{AUC}=0.997$) with controllable compute overhead. Translating these gains into regulated business sectors requires pairing ensemble accuracy with explainability, fairness auditing, and regulatory compliance.
+
+\begin{icsorefs}
+\bibitem{hastie2009} Hastie, T.; Tibshirani, R.; Friedman, J. \textit{The Elements of Statistical Learning}, 2nd ed.; Springer: New York, 2009.
+\bibitem{zhou2012} Zhou, Z.-H. \textit{Ensemble Methods: Foundations and Algorithms}; CRC Press: Boca Raton, FL, 2012.
+\bibitem{kuncheva2003} Kuncheva, L.I.; Whitaker, C.J. Measures of diversity in classifier ensembles and their relationship with the ensemble accuracy. \textit{Mach.\ Learn.} \textbf{2003}, \textit{51}, 181--207.
+\bibitem{soriano2024} Soriano-Gonzalez, R.; Tsertsvadze, V.; Osorio, C.; Fuster, N.; Juan, A.A.; Perez-Bernabeu, E. Balancing risk and profit: Predicting the performance of potential new customers in the insurance industry. \textit{Information} \textbf{2024}, \textit{15}(9), 546.
+\bibitem{euaiact2024} European Parliament and Council. Regulation (EU) 2024/1689 (Artificial Intelligence Act). \textit{Official Journal of the European Union} \textbf{2024}.
+\end{icsorefs}
+
+\end{document}

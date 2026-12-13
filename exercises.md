@@ -6,13 +6,13 @@
 
 | Bloque | Propietario | Temas / Documentos | Actividades | Carga (pts) | Estado |
 | :--- | :--- | :--- | :---: | :---: | :---: |
-| **`A1`** — Ensemble Learning & Bagging | **Compañero A (`@b0rxx`)** | `01`, `02`, `02c` | 7 | 24 | `PENDING` |
+| **`A1`** — Ensemble Learning & Bagging | **Compañero A (`@b0rxx`)** | `01`, `02`, `02c` | 7 | 24 | `IN PROGRESS (3/7)` |
 | **`A2`** — Boosting & Proyectos Supervisados | **Compañero A (`@b0rxx`)** | `03`, `03c`, `03d` | 5 | 19 | `PENDING` |
 | **`A3`** — Series Temporales | **Compañero A (`@b0rxx`)** | `08a`, `08b`, `08c`, `08d` | 6 | 18 | `PENDING` |
 | **`B1`** — Clustering, K-Means & HC | **Compañero B** | `04`, `05`, `05b`, `05c` | 8 | 35 | `PENDING` |
 | **`B2`** — Density-Based Clustering | **Compañero B** | `06`, `6b` | 3 | 16 | `PENDING` |
 | **`B3`** — Reducción de Dimensionalidad | **Compañero B** | `07`, `07b` | 4 | 13 | `PENDING` |
-| **Total** | **Equipo (A + B)** | **18 documentos con actividades** | **33** | **125** | **0/33** |
+| **Total** | **Equipo (A + B)** | **18 documentos con actividades** | **33** | **125** | **3/33** |
 
 *(Documentos sin actividades: `00 UPV Stat Learning Course Overview`, `00b Programming with Python 101`, `02b RF and ET Basic Concepts`, `02d Random Forest Advanced Concepts`.)*
 
@@ -21,15 +21,15 @@
 ## Compañero A (Persona 1 — `@b0rxx`) · Supervisado (Ensembles) + Series Temporales
 
 ### `01` — Intro to Ensemble Learning (`01/ensemble-intro/`) · `A1`
-- [ ] **Act. 1 (Pág. 13) — Bias-Variance Trade-off** · ⚖️ `2 pts`
-  - [ ] Generar código original ilustrando sesgo/underfitting, varianza/overfitting y equilibrio sesgo-varianza (curvas de complejidad y descomposición empírica).
-  - [ ] Explicar resultados con gráficas 300 DPI y tablas en el informe PDF.
-- [ ] **Act. 2 (Pág. 28) — Bootstrap, Bagging, Boosting y Diversidad** · ⚖️ `2 pts`
-  - [ ] Generar código ilustrando ensemble learning, bootstrap/bagging, boosting, comparación bagging vs. boosting y diversidad de modelos (p. ej. `make_moons` / clasificación no lineal).
-  - [ ] Explicar cómo ilustran por qué funciona el ensemble learning.
-- [ ] **Act. 3 (Pág. 44) — Voting, Stacking y Aplicaciones de Negocio + Ética** · ⚖️ `3 pts`
-  - [ ] Generar código comparando Hard/Soft Voting, Stacking, Bagging y Boosting con validación reproducible.
-  - [ ] Documentar aplicaciones empresariales adicionales de Ensemble Learning (finanzas, sanidad, industria, energía, logística) incluyendo consideraciones éticas (sesgo algorítmico, explicabilidad, privacidad, auditoría).
+- [x] **Act. 1 (Pág. 13) — Bias-Variance Trade-off** · ⚖️ `2 pts`
+  - [x] Generar código original ilustrando sesgo/underfitting, varianza/overfitting y equilibrio sesgo-varianza (curvas de complejidad y descomposición empírica).
+  - [x] Explicar resultados con gráficas 300 DPI y tablas en el informe PDF ([`01/ensemble-intro/report/paper.pdf`](01/ensemble-intro/report/paper.pdf)).
+- [x] **Act. 2 (Pág. 28) — Bootstrap, Bagging, Boosting y Diversidad** · ⚖️ `2 pts`
+  - [x] Generar código ilustrando ensemble learning, bootstrap/bagging, boosting, comparación bagging vs. boosting y diversidad de modelos (p. ej. `make_moons` / clasificación no lineal).
+  - [x] Explicar cómo ilustran por qué funciona el ensemble learning.
+- [x] **Act. 3 (Pág. 44) — Voting, Stacking y Aplicaciones de Negocio + Ética** · ⚖️ `3 pts`
+  - [x] Generar código comparando Hard/Soft Voting, Stacking, Bagging y Boosting con validación reproducible.
+  - [x] Documentar aplicaciones empresariales adicionales de Ensemble Learning (finanzas, sanidad, industria, energía, logística) incluyendo consideraciones éticas (sesgo algorítmico, explicabilidad, privacidad, auditoría).
 
 ---
 

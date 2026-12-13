@@ -11,7 +11,7 @@
     <img src="https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=flat-square&logo=scikitlearn&logoColor=white" alt="scikit-learn" />
     <img src="https://img.shields.io/badge/XGBoost%20%7C%20LGBM%20%7C%20CatBoost-ready-2e7d32?style=flat-square" alt="Boosting stack" />
     <img src="https://img.shields.io/badge/LaTeX-Tectonic-008080?style=flat-square&logo=latex&logoColor=white" alt="LaTeX Tectonic" />
-    <img src="https://img.shields.io/badge/pytest-passing-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" />
+    <img src="https://img.shields.io/badge/pytest-5%2F5_passing-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" />
     <img src="https://img.shields.io/badge/Ruff-0_errors-242424?style=flat-square&logo=ruff&logoColor=white" alt="Ruff" />
   </p>
 
@@ -36,7 +36,7 @@
 
 ## Resumen de estado
 
-- **Compañero A (`@b0rxx`, Persona 1)** — **0/18 actividades** (`PENDING`; 61 pts — Supervisado Ensembles `01`–`03d` + Series Temporales `08a`–`08d`).
+- **Compañero A (`@b0rxx`, Persona 1)** — **3/18 actividades (`DONE`: `01`)** (61 pts — Supervisado Ensembles `01`–`03d` + Series Temporales `08a`–`08d`).
 - **Compañero B (Persona 2)** — **0/15 actividades** (`PENDING`; 64 pts — Clustering `04`–`6b` + Reducción de Dimensionalidad `07`–`07b`).
 - **Auditoría Drive + OCR** — **33/33 actividades verificadas** sobre las 22 presentaciones `.pptx` (755 diapositivas, 407 enriquecidas con Apple Vision OCR).
 
@@ -46,7 +46,7 @@
 
 ### Bloque A1 — Ensemble Learning & Bagging (`01`, `02`, `02c`)
 
-- [ ] **`PENDING` · Acts. 1–3 (`01`) — Intro to Ensemble Learning** · `01/ensemble-intro/` — Bias-Variance, Bootstrap/Bagging/Boosting/Diversity, Voting & Stacking + aplicaciones empresariales y ética.
+- [x] **`DONE` · Acts. 1–3 (`01`) — Intro to Ensemble Learning** · [`01/ensemble-intro/`](01/ensemble-intro/) · [`paper.pdf`](01/ensemble-intro/report/paper.pdf) — Descomposición Monte Carlo Bias²-Varianza ($d^*=5$, MSE `0.346`), Bagging vs. Boosting (`-9.9%` / `-19.3%` RMSE), diversidad en `make_moons`, benchmark Breast Cancer (`F1=0.989`, `AUC=0.997`) y tabla de aplicaciones empresariales + ética EU AI Act.
 - [ ] **`PENDING` · Acts. 4–6 (`02`) — Bagging Techniques: RF & ET** · `02/bagging-rf-et/` — Bootstrap & CLT, Random Forest vs. Extra Trees (clasificación y regresión), optimización (FI, CV, ES, OOB, Grid/Random Search) + 6 vídeos.
 - [ ] **`PENDING` · Act. 7 (`02c`) — Project: Customer Classification (Paper 3 págs.)** · `02c/customer-classification/` — Comparativa de clasificadores y tiempos sobre `BBDD_V7_SINCO_SoftImputer.csv` vs. Soriano et al. (2024) + opcional Solly et al. (2026).
 
