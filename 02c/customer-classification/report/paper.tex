@@ -1,0 +1,110 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Project 02c (Act.\ 7, p.\ 16 + Optional Solly 2026) --- Block A1}
+  {Balancing Risk and Profit in Auto Insurance: Multi-Model Customer Classification, Timing Benchmark, and Omission-Constrained Balanced Ensembles}
+  {02c/customer-classification/}
+  {Predicting whether a pseudo-new auto-insurance applicant will generate positive or negative lifetime profit is a high-stakes imbalanced classification task complicated by limited internal history and heavy-tailed claim losses. Replicating and extending Soriano-Gonzalez et al.\ (2024) on the real Spanish insurer dataset \texttt{BBDD\_\allowbreak{}V7\_\allowbreak{}SINCO\_\allowbreak{}SoftImputer.csv} ($51{,}618$ SINCO-verified policies; $19.2\%$ loss rate; baseline test profit $\text{EUR }406{,}006$ vs.\ theoretical maximum $\text{EUR }3{,}674{,}846$), we implement a zero-leakage SOLID pipeline combining XGBoost+LightGBM Union Feature Selection ($20$ features) with nine core classifiers and four advanced Solly et al.\ (2026) extensions under a maximum $8\%$ customer-omission constraint. Among core default-threshold models, CatBoost Early Stopping attains the highest test ROC-AUC ($0.7319$, beating Soriano et al.'s $0.720$) in $0.89$~s, XGBoost Early Stopping reaches $0.7316$ ($\text{EUR }1{,}185{,}968$) in $0.31$~s, and HistGradientBoosting reaches $\text{EUR }1{,}215{,}400$ ($33.1\%$ of maximum) in $0.64$~s---tripling baseline profit while running $10\times$--$30\times$ faster than previously reported benchmarks. In the Optional Activity (Solly et al., 2026), optimizing the risk threshold on validation under $\le 8\%$ omission raises test profit to $\text{EUR }1{,}255{,}167$ for CatBoost ($7.1\%$ omitted) and $\text{EUR }1{,}278{,}552$ ($34.8\%$ of maximum, $3.15\times$ baseline, $+\text{EUR }45{,}889$ above Soriano et al.) for Balanced Bagging HGB ($3.74$~s), outperforming a calibrated Tabular MLP ($\text{AUC}=0.7090$, $\text{EUR }1{,}093{,}299$).}
+  {auto insurance; customer classification; gradient boosting; balanced ensembles; profit-driven threshold; ROC-AUC}
+
+\section{Introduction and Business Problem}
+
+Underwriting potential new automobile insurance customers exhibits a severe ``data vacuum'': unlike renewals with multi-year claim histories, pseudo-new applicants expose only basic demographic, vehicle, channel, and Spanish inter-insurer registry (SINCO) attributes~\cite{soriano2024}. Yet misclassification costs are highly asymmetric. Following Soriano-Gonzalez et al.~\cite{soriano2024}, customer economic performance is measured via Average Annual Profit (AAP, stored as \texttt{BMA\_\allowbreak{}corregido}):
+\begin{equation}
+  \text{AAP}_i = \frac{p_i - c_i - a_i - k p_i}{e_i}, \qquad
+  y_i = \begin{cases} 0 \; (\text{High-Performance / Accept}), & \text{if } \text{AAP}_i > 0, \\ 1 \; (\text{Low-Performance / Exclude}), & \text{if } \text{AAP}_i \le 0, \end{cases}
+\end{equation}
+where $p_i$ denotes earned premiums, $c_i$ claims, $a_i$ agent commissions, $k=0.15$ administrative expenses, and $e_i$ policy exposure. Rejecting a profitable customer (False Positive) forfeits modest average margin ($\approx \text{EUR }247$), whereas accepting a heavy-tailed loss-making customer (False Negative) incurs mean losses exceeding $\text{EUR }1{,}097$ and extreme claims up to $-\text{EUR }185{,}990$.
+
+This 3-page paper benchmarks nine classification families on the exact Soriano et al.~\cite{soriano2024} split, compares predictive accuracy, economic profit, and training/inference times against the published article, and executes the Optional Activity inspired by Solly et al.~\cite{solly2026} using balanced ensembles, neural tabular classification, and omission-constrained profit optimization.
+
+\section{Zero-Leakage Preprocessing and Feature Selection}
+
+From the $116{,}934$ raw records ($200$ columns) of \texttt{BBDD\_\allowbreak{}V7\_\allowbreak{}SINCO\_\allowbreak{}SoftImputer.csv}, our pipeline (\texttt{02c/\allowbreak{}customer-classification/\allowbreak{}src/\allowbreak{}pipeline.py}) strictly enforces pre-underwriting availability: \emph{(i)} drops post-policy leakage columns (\texttt{PrimaTotalPoliza}, \texttt{ComisionTotalPoliza}, \texttt{SiniestralidadTotalPoliza}, \texttt{ExposicionTotalPoliza}, \texttt{BMA\_pol}); \emph{(ii)} retains the $51{,}618$ customers with valid SINCO records (\texttt{SINCO != 0}); and \emph{(iii)} partitions the data into exact $70\%/30\%$ train-val/test and $90\%/10\%$ train/val splits (\texttt{random\_state=42}), yielding $32{,}518$ training, $3{,}614$ validation, and $15{,}486$ test policies ($19.20\%$ loss rate). On the test set, accepting every customer produces a baseline profit of $\text{EUR }406{,}006$ ($11.0\%$ of the omniscient positive-AAP ceiling of $\text{EUR }3{,}674{,}846$), matching Soriano et al.~\cite{soriano2024} to the exact euro.
+
+Following the paper's \emph{Union Strategy}, normalized feature importances from \texttt{XGBClassifier} and \texttt{LGBMClassifier} are computed exclusively on \texttt{X\_train} (preventing any validation/test leakage) and all features scoring $\ge 0.01$ in either model are retained. This yields $20$ compact, domain-meaningful predictors dominated by SINCO history (\texttt{PerteneceSINCO}, \texttt{FrecuenciaSiniestroSINCO}, \texttt{TiempoMedioSINCO}, \texttt{Result\_\allowbreak{}siniestros\_\allowbreak{}SINCO}, \texttt{SINCOTotalVehiculos}), vehicle/policy attributes (\texttt{AnyoPoliza}, \texttt{ValorVehiculoMercado}, \texttt{AntiguedadVehiculo}, \texttt{ScoreCanal}), and driver demographics (\texttt{Edad}, \texttt{Antiguedad\_Carnet}, \texttt{INE\_018}).
+
+\section{Core Benchmark and Comparison with Soriano et al.\ (2024)}
+
+Table~\ref{tab:bench} and Figure~\ref{fig:bench} compare nine core classifiers at the standard $0.50$ probability threshold against the published benchmarks of Soriano et al.~\cite{soriano2024} (their Table~4 cross-validation models and Table~5 Early-Stopping XGBoost). Four key findings emerge:
+\begin{itemize}
+  \item \textbf{Dominance of Gradient Boosting:} Traditional statistical models lag markedly in ranking quality (Naive Bayes $\text{Test AUC}=0.6415$; Logistic Regression $0.6641$, profit $\text{EUR }526{,}701$; pruned Decision Tree $0.6997$). Bagging ensembles improve AUC substantially (Random Forest $0.7247$; Extra Trees $0.7087$), but under default $0.50$ cutoff they are overly conservative on the $19.2\%$ minority class (Extra Trees omits only $0.2\%$, capturing $\text{EUR }426{,}763$). By contrast, sequential gradient boosting dominates: \textbf{CatBoost ES} achieves the top $\text{Val AUC}=0.7463$ and $\text{Test AUC}=0.7319$, followed closely by \textbf{XGBoost ES} ($0.7316$, $\text{EUR }1{,}185{,}968$), \textbf{LightGBM ES} ($0.7312$, $\text{EUR }1{,}115{,}504$), and \textbf{HistGradientBoosting} ($0.7303$, $\text{EUR }1{,}215{,}400$, $33.1\%$ of maximum).
+  \item \textbf{Direct Comparison with Soriano et al.\ (2024):} Our boosting models surpass Soriano et al.'s published Test ROC-AUC ($0.7316$--$0.7319$ vs.\ $0.720$ for their XGBoost ES and $0.709$--$0.717$ in their Table~4), while achieving virtually identical default-threshold profit ($\text{EUR }1.19\text{M}$--$1.22\text{M}$ vs.\ $\text{EUR }1.23\text{M}$).
+  \item \textbf{Computational Efficiency:} Operating on the $20$ union-selected features with multi-threaded histogram implementations cuts training time by more than an order of magnitude compared to Soriano et al.\ ($0.31$~s for XGBoost ES, $0.32$~s for LightGBM ES, $0.64$~s for HistGB, and $0.89$~s for CatBoost ES vs.\ $8$--$20$~s in~\cite{soriano2024}), enabling near-real-time model retraining and sub-20~ms batch inference on $15{,}486$ policies.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Performance, economic impact (test set $n=15{,}486$), and training time vs.\ Soriano et al.\ (2024) and Solly et al.\ (2026).}
+  \label{tab:bench}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    Model (Group / Reference) & Val AUC & Test AUC & PR-AUC & Excl.\ (\%) & Est.\ Profit (EUR) & \% Max & Fit (s) \\
+    \midrule
+    No Model Baseline (Accept All) & --- & 0.5000 & 0.192 & 0.0 & 406,006 & 11.0 & 0.00 \\
+    \midrule
+    Naive Bayes (Core) & 0.6226 & 0.6415 & 0.273 & 14.8 & 1,119,069 & 30.5 & 0.06 \\
+    Decision Tree $d=8$ (Core) & 0.7090 & 0.6997 & 0.340 & 6.0 & 1,101,338 & 30.0 & 0.14 \\
+    Logistic Regression (Core) & 0.6572 & 0.6641 & 0.312 & 1.2 & 526,701 & 14.3 & 0.02 \\
+    Random Forest (Core) & 0.7347 & 0.7247 & 0.382 & 4.1 & 870,485 & 23.7 & 1.75 \\
+    Extra Trees (Core) & 0.7199 & 0.7087 & 0.365 & 0.2 & 426,763 & 11.6 & 0.58 \\
+    HistGradientBoosting (Core) & 0.7459 & 0.7303 & 0.391 & 5.9 & 1,215,400 & 33.1 & 0.64 \\
+    XGBoost Early Stop (Core) & 0.7451 & 0.7316 & 0.393 & 5.6 & 1,185,968 & 32.3 & \textbf{0.31} \\
+    LightGBM Early Stop (Core) & 0.7450 & 0.7312 & 0.391 & 5.0 & 1,115,504 & 30.4 & 0.32 \\
+    \textbf{CatBoost Early Stop (Core)} & \textbf{0.7463} & \textbf{0.7319} & \textbf{0.395} & 5.4 & 1,147,302 & 31.2 & 0.89 \\
+    \midrule
+    \textit{Lit.\ Ref.: Soriano et al.\ (2024) XGB ES} & \textit{0.7420} & \textit{0.7200} & --- & \textit{6.5} & \textit{1,232,663} & \textit{33.5} & \textit{10.0} \\
+    \midrule
+    CatBoost ES ($\le 8\%$ omis., Opt.) & \textbf{0.7463} & \textbf{0.7319} & \textbf{0.395} & 7.1 & 1,255,167 & 34.2 & 0.89 \\
+    Balanced RF ($\le 8\%$ omis., Opt.) & 0.7333 & 0.7232 & 0.382 & 7.2 & 1,068,646 & 29.1 & 1.28 \\
+    \textbf{Balanced Bagging HGB ($\le 8\%$, Opt.)} & 0.7428 & 0.7315 & 0.390 & 7.1 & \textbf{1,278,552} & \textbf{34.8} & 3.74 \\
+    Tabular MLP ($128\text{-}64$, $\le 8\%$, Opt.) & 0.7031 & 0.7090 & 0.362 & 7.3 & 1,093,299 & 29.8 & 2.46 \\
+    \midrule
+    \textit{Lit.\ Ref.: Solly et al.\ (2026) Bal.\ Bagging} & --- & --- & --- & \textit{$\le 8.0$} & \textit{1,459,411} & \textit{39.7} & --- \\
+    \textit{Lit.\ Ref.: Solly et al.\ (2026) Transformer} & --- & --- & --- & \textit{$\le 8.0$} & \textit{1,378,241} & \textit{37.5} & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{../figures/fig1_profit_and_roc.png}
+  \caption{(a) Estimated test profit across core and optional models vs.\ Soriano (2024) and Solly (2026); (b) test ROC curves.}
+  \label{fig:bench}
+\end{figure}
+
+\section{Optional Activity: Balanced Ensembles, Neural Tabular Ranking, and Omission-Constrained Profit (Solly et al., 2026)}
+
+Motivated by Solly et al.~\cite{solly2026}, statistical thresholds ($p \ge 0.50$) are suboptimal under heavy-tailed losses and commercial growth targets. We therefore formulate threshold calibration as a business-constrained optimization problem solved exclusively on the validation fold:
+\begin{equation}
+  r^* = \arg\max_{r \in [0.01, 0.08]} \; \sum_{i \in \mathcal{V}} \text{AAP}_i \cdot \mathbb{I}\!\left[\hat{p}_i < Q_{1-r}(\hat{p}_{\mathcal{V}})\right],
+\end{equation}
+capping customer omission at $8\%$ while evaluating four advanced architectures: \emph{(i)} \textbf{Balanced Random Forest} (under-sampling majority class per tree), \emph{(ii)} \textbf{Balanced Bagging of HistGradientBoosting} ($20$ balanced sub-ensembles), \emph{(iii)} \textbf{CatBoost ES with omission-constrained threshold}, and \emph{(iv)} a regularized \textbf{Tabular Neural MLP} ($128\to 64$ ReLU units, $L_2$ $\alpha=10^{-3}$, early stopping) acting as a lightweight deep tabular baseline comparable in role to Solly et al.'s Transformer encoder.
+
+Results in Table~\ref{tab:bench} and Figure~\ref{fig:omission} confirm two insights from~\cite{solly2026}. First, aligning the decision cutoff with the $8\%$ business constraint yields immediate economic gains without degrading ranking: \textbf{Balanced Bagging HGB} achieves $\text{EUR }1{,}278{,}552$ ($34.8\%$ of maximum, $3.15\times$ baseline, $+\text{EUR }45{,}889$ above Soriano et al.\ 2024) while rejecting only $7.1\%$ of applicants, and \textbf{CatBoost ES ($\le 8\%$)} reaches $\text{EUR }1{,}255{,}167$ ($+9.4\%$ over its own default cutoff) in $0.89$~s. Second, the Tabular MLP ($\text{AUC}=0.7090$, $\text{EUR }1{,}093{,}299$, $2.46$~s) trails balanced gradient-boosted ensembles on these $20$ structured SINCO features, mirroring Solly et al.'s observation that balanced tree ensembles provide a superior profit-to-compute trade-off over deep tabular models on moderate-size insurance datasets. (Solly et al.'s higher $\text{EUR }1.46\text{M}$ figure additionally tunes the undersampling ratio $r_{\text{maj}}$ per fold across all raw features.)
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.66\linewidth]{../figures/fig2_omission_profit_curve.png}
+  \caption{Optional Activity (Solly et al., 2026): realized test profit versus customer-omission rate across advanced risk rankers.}
+  \label{fig:omission}
+\end{figure}
+
+\section{Conclusions}
+
+Across $51{,}618$ Spanish auto-insurance policies, gradient-boosted ensembles with early stopping and union feature selection outperform classical classifiers in both discrimination ($\text{Test AUC}=0.7319$) and speed ($0.31$--$0.89$~s). Pairing balanced bagging ensembles with validation-optimized omission thresholds ($\le 8\%$) raises realized test profit from $\text{EUR }406{,}006$ to $\text{EUR }1{,}278{,}552$ ($3.15\times$ baseline, surpassing Soriano et al.\ 2024), confirming the strategic value of profit-aligned ensemble underwriting.
+
+\begin{icsorefs}
+\bibitem{soriano2024} Soriano-Gonzalez, R.; Tsertsvadze, V.; Osorio, C.; Fuster, N.; Juan, A.A.; Perez-Bernabeu, E. Balancing risk and profit: Predicting the performance of potential new customers in the insurance industry. \textit{Information} \textbf{2024}, \textit{15}(9), 546.
+\bibitem{solly2026} Solly, F.L.; Soriano-Gonzalez, R.; Juan, A.A.; Guerrero, A. Advanced insurance risk modeling for pseudo-new customers using balanced ensembles and transformer architectures. \textit{Risks} \textbf{2026}, \textit{14}(4), 91.
+\end{icsorefs}
+
+\end{document}

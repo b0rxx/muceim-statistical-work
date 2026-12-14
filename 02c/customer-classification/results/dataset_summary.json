@@ -1,0 +1,32 @@
+{
+  "n_train": 32518,
+  "n_val": 3614,
+  "n_test": 15486,
+  "n_raw_features": 194,
+  "n_selected_features": 20,
+  "selected_features": [
+    "id55",
+    "AnyoPoliza",
+    "Cliente_Diverso",
+    "PerteneceSINCO",
+    "FrecuenciaSiniestroSINCO",
+    "TiempoMedioSINCO",
+    "Result_siniestros_SINCO",
+    "TiempoSINCO",
+    "ValorVehiculoMercado",
+    "SINCOTotalVehiculos",
+    "Antiguedad_Carnet",
+    "SINCOMatriculaIncluida",
+    "ScoreCanal",
+    "id71",
+    "Edad",
+    "TiempoSeguroSINCO",
+    "id70",
+    "AntiguedadVehiculo",
+    "id18",
+    "INE_018"
+  ],
+  "test_loss_rate": 0.1919798527702441,
+  "base_test_profit_eur": 406006.3897148113,
+  "max_test_profit_eur": 3674846.2912796056
+}

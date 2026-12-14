@@ -6,13 +6,13 @@
 
 | Bloque | Propietario | Temas / Documentos | Actividades | Carga (pts) | Estado |
 | :--- | :--- | :--- | :---: | :---: | :---: |
-| **`A1`** — Ensemble Learning & Bagging | **Compañero A (`@b0rxx`)** | `01`, `02`, `02c` | 7 | 24 | `IN PROGRESS (3/7)` |
+| **`A1`** — Ensemble Learning & Bagging | **Compañero A (`@b0rxx`)** | `01`, `02`, `02c` | 7 | 24 | **`DONE` (7/7)** |
 | **`A2`** — Boosting & Proyectos Supervisados | **Compañero A (`@b0rxx`)** | `03`, `03c`, `03d` | 5 | 19 | `PENDING` |
 | **`A3`** — Series Temporales | **Compañero A (`@b0rxx`)** | `08a`, `08b`, `08c`, `08d` | 6 | 18 | `PENDING` |
 | **`B1`** — Clustering, K-Means & HC | **Compañero B** | `04`, `05`, `05b`, `05c` | 8 | 35 | `PENDING` |
 | **`B2`** — Density-Based Clustering | **Compañero B** | `06`, `6b` | 3 | 16 | `PENDING` |
 | **`B3`** — Reducción de Dimensionalidad | **Compañero B** | `07`, `07b` | 4 | 13 | `PENDING` |
-| **Total** | **Equipo (A + B)** | **18 documentos con actividades** | **33** | **125** | **3/33** |
+| **Total** | **Equipo (A + B)** | **18 documentos con actividades** | **33** | **125** | **7/33** |
 
 *(Documentos sin actividades: `00 UPV Stat Learning Course Overview`, `00b Programming with Python 101`, `02b RF and ET Basic Concepts`, `02d Random Forest Advanced Concepts`.)*
 
@@ -34,24 +34,24 @@
 ---
 
 ### `02` — Bagging Techniques: Random Forest & Extra Trees (`02/bagging-rf-et/`) · `A1`
-- [ ] **Act. 4 (Pág. 15) — Bootstrap, Bagging y Teorema Central del Límite** · ⚖️ `3 pts`
-  - [ ] Código original de bootstrap, bagging, CLT y estimación de intervalos de confianza / parámetros poblacionales.
-  - [ ] Resumen de los 2 vídeos: `youtu.be/b5xQmk9veZ4` y `youtu.be/Xz0x-8-cgaQ`.
-- [ ] **Act. 5 (Pág. 23) — Random Forest y Extra Trees (Clasificador y Regresor)** · ⚖️ `3 pts`
-  - [ ] Código comparando RF y ET en clasificación y regresión (calidad predictiva vs. tiempos de cómputo).
-  - [ ] Resumen de los 2 vídeos: `youtu.be/J4Wdy0Wc_xQ` y `youtu.be/y6NI9qZBwgw`.
-- [ ] **Act. 6 (Pág. 38) — Estrategias de Optimización de RF/ET** · ⚖️ `3 pts`
-  - [ ] Código cubriendo importancia de variables (MDI y permutación), validación cruzada, *early stopping* (`warm_start`), error Out-of-Bag (OOB), `GridSearchCV` y `RandomizedSearchCV`.
-  - [ ] Resumen de los 2 vídeos: `youtu.be/fSytzGwwBVw` y `youtu.be/lfiw2Rh2v8k`.
+- [x] **Act. 4 (Pág. 15) — Bootstrap, Bagging y Teorema Central del Límite** · ⚖️ `3 pts`
+  - [x] Código original de bootstrap, bagging, CLT y estimación de intervalos de confianza / parámetros poblacionales.
+  - [x] Resumen de los 2 vídeos (`b5xQmk9veZ4`, `Xz0x-8-cgaQ`) desde transcripción verbatim en [`02/bagging-rf-et/report/paper.pdf`](02/bagging-rf-et/report/paper.pdf).
+- [x] **Act. 5 (Pág. 23) — Random Forest y Extra Trees (Clasificador y Regresor)** · ⚖️ `3 pts`
+  - [x] Código comparando RF y ET en clasificación y regresión (calidad predictiva vs. tiempos de cómputo).
+  - [x] Resumen de los 2 vídeos (`J4Wdy0Wc_xQ`, `y6NI9qZBwgw`) desde transcripción verbatim.
+- [x] **Act. 6 (Pág. 38) — Estrategias de Optimización de RF/ET** · ⚖️ `3 pts`
+  - [x] Código cubriendo importancia de variables (MDI y permutación), validación cruzada, *early stopping* (`warm_start`), error Out-of-Bag (OOB), `GridSearchCV` y `RandomizedSearchCV`.
+  - [x] Resumen de los 2 vídeos (`fSytzGwwBVw`, `lfiw2Rh2v8k`) desde transcripción verbatim.
 
 ---
 
 ### `02c` — Project: Customer Classification (`02c/customer-classification/`) · `A1`
-- [ ] **Act. 7 (Pág. 16) — Clasificación de Clientes de Seguros (Paper 3 págs.)** · ⚖️ `8 pts`
-  - [ ] Entrenar y comparar múltiples clasificadores (Logistic Regression, Decision Tree, RF, Extra Trees, Gradient Boosting, XGBoost, LightGBM, CatBoost) sobre `BBDD_V7_SINCO_SoftImputer.csv` (con pipeline anti-leakage).
-  - [ ] Comparar métricas (Accuracy, Balanced Accuracy, Precision, Recall, F1, ROC-AUC, PR-AUC) y tiempos de cómputo frente a Soriano-Gonzalez et al. (2024, *Information* 15(9):546).
-  - [ ] *(Opcional)* Extensión avanzada inspirada en Solly et al. (2026, *Risks* 14(4):91): ensembles balanceados (`BalancedRandomForest` / `EasyEnsemble` / `SMOTE` + XGBoost) y arquitectura tabular neural (MLP/FT-Transformer style).
-  - [ ] Redactar paper científico de **exactamente 3 páginas** (`02c/customer-classification/report/paper.pdf`).
+- [x] **Act. 7 (Pág. 16) — Clasificación de Clientes de Seguros (Paper 3 págs.)** · ⚖️ `8 pts`
+  - [x] Entrenar y comparar múltiples clasificadores (Naive Bayes, Logistic Regression, Decision Tree, RF, Extra Trees, HistGradientBoosting, XGBoost ES, LightGBM ES, CatBoost ES) sobre `BBDD_V7_SINCO_SoftImputer.csv` (con pipeline anti-leakage).
+  - [x] Comparar métricas (ROC-AUC, PR-AUC, F1, beneficio estimado en €) y tiempos de cómputo frente a Soriano-Gonzalez et al. (2024, *Information* 15(9):546).
+  - [x] *(Opcional)* Extensión avanzada inspirada en Solly et al. (2026, *Risks* 14(4):91): ensembles balanceados (`BalancedRandomForest`, `BalancedBagging HGB`), red neuronal tabular (`MLPClassifier`) y umbral optimizado bajo restricción de omisión $\le 8\%$.
+  - [x] Redactar paper científico de **exactamente 3 páginas** ([`02c/customer-classification/report/paper.pdf`](02c/customer-classification/report/paper.pdf)).
 
 ---
 

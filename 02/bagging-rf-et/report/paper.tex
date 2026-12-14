@@ -1,0 +1,124 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Topic 02 (Acts.\ 4--6, pp.\ 15, 23, 38) --- Block A1}
+  {Bagging Techniques: Bootstrap Inference, Random Forests, Extra Trees, Model Optimization, and Video Synthesis}
+  {02/bagging-rf-et/}
+  {Bootstrap aggregating (bagging) reduces the variance of unstable base learners such as decision trees by combining ensembles trained on randomized data views and feature subspaces. This paper addresses Activities~4--6 of Topic~02 with modular SOLID Python implementations (\texttt{shared/\allowbreak{}algorithms/\allowbreak{}ensembles/\allowbreak{}bagging.py} and \texttt{02/\allowbreak{}bagging-rf-et/}) and structured summaries of all six assigned educational videos based on their verbatim transcripts. First, on a right-skewed $\text{Gamma}(2,25)$ population ($\mu=49.93$, $\sigma^2=1257.0$), sampling means confirm the Central Limit Theorem ($\text{Var}(\bar{X})\approx\sigma^2/n$ from $n=5$ to $n=60$, skewness $0.625\to 0.145$, unique bootstrap coverage $\to 63.8\%$), and $5{,}000$ bootstrap resamples from a single $n=35$ sample produce 95\% confidence intervals capturing the true mean, median, and variance. Second, Random Forest (RF) and Extra Trees (ET) dramatically outperform single trees on 30-feature classification ($\text{Acc}: 0.719\to 0.906/0.911$; $\text{AUC}: 0.719\to 0.954/0.960$) and Diabetes regression ($\text{RMSE}: 77.1\to 54.5/51.7$), with ET running $1.5\times$--$1.7\times$ faster due to randomized split thresholds. Third, on a noisy 80-feature problem, Top-12 feature selection lifts test accuracy by $+3.81$~pp ($0.776\to 0.814$), OOB early stopping converges at $75$ trees ($0.819$ in $0.33$~s), and \texttt{RandomizedSearchCV} reaches $0.833$ test accuracy $3.36\times$ faster than \texttt{GridSearchCV} ($11.2$~s vs.\ $37.6$~s).}
+  {bootstrap; central limit theorem; bagging; random forest; extra trees; out-of-bag error; hyperparameter tuning}
+
+\section{Activity 4 (Slide 15): Bootstrap, CLT, and Parameter Estimation}
+
+Bootstrap resampling draws $B$ samples of size $n$ with replacement from a single observed dataset $\mathcal{D}_n$, approximating the sampling distribution of any statistic $\hat{\theta}$ without parametric assumptions~\cite{efron1994}. Because each observation is omitted with probability $(1 - 1/n)^n \to e^{-1} \approx 36.8\%$, every bootstrap sample retains roughly $63.2\%$ unique instances, naturally creating both ensemble diversity and an out-of-bag (OOB) validation set.
+
+We simulate a non-normal $\text{Gamma}(k=2,\theta=25)$ population ($N=50{,}000$; true $\mu=49.93$, median $=41.75$, $\sigma^2=1256.99$). Across $2{,}000$ draws at $n\in\{5,15,30,60\}$, empirical variance tracks the theoretical CLT law $\sigma^2/n$ closely: $260.7$ vs.\ $251.4$ ($n=5$), $81.2$ vs.\ $83.8$ ($n=15$), $41.7$ vs.\ $41.9$ ($n=30$), and $20.5$ vs.\ $21.0$ ($n=60$), while skewness falls from $0.625$ to $0.145$ and unique bootstrap coverage converges from $67.0\%$ to $63.8\%$. From a single sample ($n=35$), $B=5{,}000$ bootstrap resamples yield 95\% percentile CIs that capture all three true population parameters (Figure~\ref{fig:act4}): Mean $[44.42, 64.30]$, Median $[41.34, 60.64]$, and Variance $[418.7, 1601.6]$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../figures/act4_bootstrap_clt.png}
+  \caption{Activity~4: (a) skewed $\text{Gamma}(2,25)$ population vs.\ normal CLT sample means ($n=30$); (b--c) $5{,}000$-resample 95\% bootstrap CIs for population mean and median.}
+  \label{fig:act4}
+\end{figure}
+
+\section{Activity 5 (Slide 23): Random Forest vs.\ Extra Trees}
+
+Random Forests (RF)~\cite{breiman2001} combine bootstrap row sampling with random column subsampling ($m \approx \sqrt{p}$) at each split, choosing the optimal Gini/MSE cut threshold per candidate feature. Extremely Randomized Trees (Extra Trees, ET)~\cite{geurts2006} typically grow trees on the full dataset without bootstrapping and draw split thresholds \emph{at random}, injecting extra tree-level diversity while eliminating exhaustive threshold scans.
+
+Table~\ref{tab:act5} and Figure~\ref{fig:act5} compare a single Decision Tree against 150-tree RF and ET on a 30-feature noisy classification task ($n=1{,}200$, $12$ informative features) and the real Diabetes regression benchmark ($n=442$, $10$ features). Bagging eliminates single-tree overfitting in both tasks ($+19.2$~pp classification accuracy; $-33\%$ regression RMSE). Notably, ET matches or surpasses RF on both benchmarks (Classification $\text{AUC}=0.9603$ vs.\ $0.9542$; Diabetes $R^2=0.5171$ vs.\ $0.4629$) while running $1.71\times$ faster in classification ($126.2$~ms vs.\ $215.9$~ms) and $1.49\times$ faster in regression ($90.7$~ms vs.\ $135.4$~ms).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Activity~5: Single Tree vs.\ Random Forest and Extra Trees ($150$ trees) on classification and regression.}
+  \label{tab:act5}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.88}
+  \begin{tabular}{@{}lrrrr|lrrrr@{}}
+    \toprule
+    \multicolumn{5}{c|}{Classification ($n=1200, d=30$)} & \multicolumn{5}{c}{Regression (Diabetes, $n=442, d=10$)} \\
+    Model & Acc & F1 & AUC & Fit (ms) & Model & RMSE & MAE & $R^2$ & Fit (ms) \\
+    \midrule
+    Decision Tree & 0.7194 & 0.7307 & 0.7192 & 9.3 & Decision Tree Reg & 77.08 & 58.84 & $-0.075$ & 1.3 \\
+    Random Forest & 0.9056 & 0.9061 & 0.9542 & 215.9 & RF Regressor & 54.50 & 43.63 & 0.463 & 135.4 \\
+    \textbf{Extra Trees} & \textbf{0.9111} & \textbf{0.9101} & \textbf{0.9603} & \textbf{126.2} & \textbf{ET Regressor} & \textbf{51.67} & \textbf{41.97} & \textbf{0.517} & \textbf{90.7} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.86\linewidth]{../figures/act5_rf_vs_et.png}
+  \caption{Activity~5: (a) classification accuracy, AUC, and fit time; (b) Diabetes regression RMSE, $R^2$, and fit time.}
+  \label{fig:act5}
+\end{figure}
+
+\section{Activity 6 (Slide 38): RF/ET Optimization Strategies and Metrics}
+
+On a high-dimensional noisy classification dataset ($n=700$, $d=80$ features with only $8$ informative and $64$ pure noise variables), we systematically evaluate the five optimization strategies from Slides~24--42 (Table~\ref{tab:act6}, Figure~\ref{fig:act6}). Filtering out noisy predictors via Top-12 Gini/Permutation importance delivers the largest single improvement ($+3.81$~pp test accuracy, $+0.041$ ROC-AUC, and $1.6\times$ faster training). Warm-start OOB early stopping monitors internal out-of-bag error in 5-tree increments with patience~$6$, halting automatically at $75$ optimal trees ($0.8190$ test accuracy in $0.33$~s) while closely tracking held-out test error (Figure~\ref{fig:act6}a). Finally, 5-fold \texttt{RandomizedSearchCV} ($24\times 5=120$ fits, $11.2$~s) achieves the highest test accuracy ($0.8333$) and AUC ($0.8805$) in $3.36\times$ less wall-clock time than exhaustive \texttt{GridSearchCV} ($72\times 5=360$ fits, $37.6$~s), confirming Bergstra \& Bengio's advantage of random search over dense grids. Figure~\ref{fig:act6}c illustrates the appendix classification diagnostics (ROC curve $\text{AUC}=0.879$ and confusion matrix: $\text{TN}=85, \text{FP}=20, \text{FN}=19, \text{TP}=86$).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Activity~6: RF optimization strategies on the 80-feature noisy dataset ($5$-fold Stratified CV + $30\%$ test).}
+  \label{tab:act6}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.88}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    Optimization Strategy & CV / OOB Acc & Test Acc & Test F1 & ROC-AUC & Runtime (s) & Total Fits \\
+    \midrule
+    Baseline RF (all 80 features)      & 0.7939 & 0.7762 & 0.7751 & 0.8420 & 0.18 & 1 \\
+    RF + Feature Selection (Top-12 FI) & 0.8367 & 0.8143 & 0.8134 & \textbf{0.8833} & \textbf{0.11} & 1 \\
+    RF + OOB Early Stop (75 trees)     & \textbf{0.8633} & 0.8190 & 0.8173 & 0.8792 & 0.33 & 20 \\
+    \textbf{RandomizedSearchCV ($24\times 5$)} & 0.8388 & \textbf{0.8333} & \textbf{0.8317} & 0.8805 & 11.20 & 120 \\
+    GridSearchCV ($72\times 5$)        & 0.8429 & 0.8143 & 0.8152 & 0.8785 & 37.64 & 360 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\linewidth]{../figures/act6_rf_optimization.png}
+  \caption{Activity~6: (a) warm-start OOB vs.\ test error early stopping; (b) MDI vs.\ permutation feature importance; (c) ROC curve and confusion matrix for tuned RF.}
+  \label{fig:act6}
+\end{figure}
+
+\section{Transcript-Based Summaries of Assigned Videos (Acts.\ 4--6)}
+
+Table~\ref{tab:videos} synthesizes the six YouTube lectures assigned across Slides~15, 23, and 38, derived directly from their complete transcripts.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Structured summaries of the six Topic~02 videos based on their verbatim transcripts.}
+  \label{tab:videos}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.90}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{10.5cm}@{}}
+    \toprule
+    Activity / Video & Topic & Key Concepts from Transcript \\
+    \midrule
+    Act.~4 · V1 (\texttt{b5xQmk9veZ4}) & Central Limit Theorem (CLT) & Regardless of the parent distribution (uniform, binomial, random), means of $n\ge 25$ samples converge to Normal with $\mu_{\bar{x}}=\mu$ and $\text{Var}(\bar{x})=\sigma^2/n$ (illustrated on 960 numbers: $\mu=489\to 492$, $\sigma^2=8285 \to 3171 \approx 8285/25$). Enables normal inference from modest samples. \\
+    Act.~4 · V2 (\texttt{Xz0x-8-cgaQ}) & StatQuest: Bootstrapping Main Ideas & Using an 8-patient drug study ($\bar{x}=0.5$), explains the 4-step bootstrap loop (sample with replacement of size $n$, compute statistic, log it, repeat $10{,}000\times$) to obtain empirical SEs and 95\% CIs (covering $0 \Rightarrow$ non-significant). Crucial strength: applies to \emph{any} statistic (e.g., median) lacking closed-form formulas. \\
+    Act.~5 · V1 (\texttt{J4Wdy0Wc\_xQ}) & StatQuest: Random Forests (Part 1) & Single trees fit training data well but generalize poorly. RF introduces two randomization axes: bootstrapped rows and a random feature subset per split (default $\sqrt{p}$), aggregating via majority vote (bagging). The $\approx 1/3$ omitted rows form the Out-of-Bag (OOB) set, providing free OOB error estimation to tune \texttt{max\_\allowbreak{}features}. \\
+    Act.~5 · V2 (\texttt{y6NI9qZBwgw}) & Extremely Randomized Trees (ET) & Extends RF by selecting both random feature subsets \emph{and} random split thresholds rather than searching for optimal thresholds. Although individual ET trees are noisier, averaging across the forest cancels uncorrelated errors, cutting variance, overfitting, and compute time. \\
+    Act.~6 · V1 (\texttt{fSytzGwwBVw}) & StatQuest: Cross-Validation & Reusing training data for evaluation hides overfitting, while a single 75/25 split depends on partition luck. $k$-fold CV (4-fold, standard 10-fold, or Leave-One-Out) rotates every block as validation set, enabling unbiased model comparison (LR vs.\ kNN vs.\ SVM) and hyperparameter tuning (e.g., Ridge $\lambda$). \\
+    Act.~6 · V2 (\texttt{lfiw2Rh2v8k}) & Grid vs.\ Randomized Search & Distinguishes user-set hyperparameters ($k$, tree depth, NN layers) from learned weights. Grid search explores all Cartesian combinations (combinatorial blow-up: $6^5=7{,}776$ fits); randomized search samples fixed budgets across broad ranges. Rule of thumb: Grid for small/narrow spaces, Random for high-dimensional/expensive models. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Conclusions}
+
+Our experiments and video synthesis confirm three pillars of bagging: \emph{(i)} bootstrap resampling reproduces CLT uncertainty quantification without parametric formulas while generating $\approx 36.8\%$ OOB data; \emph{(ii)} RF and ET strongly suppress single-tree variance, with ET offering up to $1.7\times$ faster training and superior AUC/RMSE; and \emph{(iii)} combining feature selection, OOB early stopping, and randomized CV search boosts generalization ($+5.7$~pp over baseline) at a fraction of grid-search cost.
+
+\begin{icsorefs}
+\bibitem{efron1994} Efron, B.; Tibshirani, R.J. \textit{An Introduction to the Bootstrap}; Chapman \& Hall/CRC: Boca Raton, FL, 1994.
+\bibitem{breiman2001} Breiman, L. Random Forests. \textit{Mach.\ Learn.} \textbf{2001}, \textit{45}, 5--32.
+\bibitem{geurts2006} Geurts, P.; Ernst, D.; Wehenkel, L. Extremely randomized trees. \textit{Mach.\ Learn.} \textbf{2006}, \textit{63}, 3--42.
+\end{icsorefs}
+
+\end{document}
