@@ -1,0 +1,111 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Topic 03 (Acts.\ 8--10, pp.\ 25, 38, 52) --- Block A2}
+  {Sequential Boosting Methods: AdaBoost, Gradient Boosting, XGBoost, LightGBM, CatBoost, Optimization Strategies, and Production Pipelines}
+  {03/boosting-methods/}
+  {Boosting builds strong predictors sequentially by iteratively focusing new weak learners on previous errors or pseudo-residuals. This paper addresses Activities~8--10 of Topic~03 with reproducible SOLID Python benchmarks (\texttt{03/\allowbreak{}boosting-methods/}) and transcript-grounded summaries of both assigned StatQuest videos. First, across a 25-feature classification benchmark ($n=2{,}500$) and Friedman1 nonlinear regression ($n=1{,}500$), modern histogram/oblivious gradient boosting dominates bagging and AdaBoost: LightGBM ($\text{AUC}=0.9669$) and CatBoost ($\text{Acc}=0.9248$, Friedman1 $\text{RMSE}=1.348$, $R^2=0.9299$, $-36\%$ RMSE vs.\ RF) lead in predictive quality, while XGBoost runs up to $9.3\times$ faster than scikit-learn GBDT ($113$~ms vs.\ $1{,}045$~ms). Second, on a 40-feature noisy task, XGBoost early stopping halts at $115$ trees ($2.1\times$ faster, $+0.67$~pp accuracy) and Top-12 feature selection reaches $\text{Acc}=0.8711$ ($\text{AUC}=0.9267$) in $0.07$~s, outperforming heavier Grid and Randomized searches. Third, on an $85\%/15\%$ imbalanced dataset ($n=15{,}000$), setting \texttt{scale\_\allowbreak{}pos\_\allowbreak{}weight}$=5.22$ lifts minority recall from $0.6617$ to $0.8657$ ($+20.4$~pp); nested 5-fold CV with early stopping averages $\text{AUC}=0.9332$; and native categorical handling (\texttt{enable\_\allowbreak{}categorical=True}) raises AUC over \texttt{OrdinalEncoder} ($0.9252$ vs.\ $0.9177$) with bit-exact \texttt{.ubj} serialization.}
+  {boosting; AdaBoost; gradient boosting; XGBoost; LightGBM; CatBoost; imbalanced learning; early stopping}
+
+\section{Activity 8 (Slide 25): Bagging vs.\ Five Boosting Families}
+
+Unlike parallel bagging (which averages deep, low-bias trees to cut variance), boosting reduces bias sequentially~\cite{friedman2001}. \textbf{AdaBoost} reweights misclassified points using decision stumps weighted by $\alpha_t=\tfrac{1}{2}\ln((1-\varepsilon_t)/\varepsilon_t)$; \textbf{Gradient Boosting (GBDT)} fits shallow trees to negative loss gradients (pseudo-residuals) scaled by a learning rate $\eta$; \textbf{XGBoost}~\cite{chen2016} adds second-order Newton steps, $L_1/L_2$ leaf regularization, sparsity awareness, and parallel split finding; \textbf{LightGBM}~\cite{ke2017} introduces histogram binning and leaf-wise growth; and \textbf{CatBoost}~\cite{prokhorenkova2018} uses symmetric (oblivious) trees and ordered target statistics to prevent prediction shift.
+
+Table~\ref{tab:act8} and Figure~\ref{fig:act8} benchmark all five boosting methods against Random Forest ($150$ estimators each) on a 25-feature noisy classification dataset ($n=2{,}500$) and the nonlinear Friedman1 regression task ($n=1{,}500, d=15$). AdaBoost stumps lag on high-order interactions ($0.8320$ Acc), whereas LightGBM ($\text{AUC}=0.9669$) and CatBoost ($\text{Acc}=0.9248$; Friedman1 $\text{RMSE}=1.348$, $R^2=0.9299$) lead in predictive accuracy, and XGBoost delivers the fastest training ($113.1$~ms classification, $83.1$~ms regression---$9.2\times$ faster than standard GBDT).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Activity~8: Random Forest (Bagging) vs.\ five boosting families ($150$ estimators, seed $42$).}
+  \label{tab:act8}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}lrrr|rrr@{}}
+    \toprule
+    & \multicolumn{3}{c|}{Classification ($n=2500, d=25$)} & \multicolumn{3}{c}{Friedman1 Regression ($n=1500, d=15$)} \\
+    Method & Acc & ROC-AUC & Fit (ms) & RMSE & $R^2$ & Fit (ms) \\
+    \midrule
+    Random Forest (Bagging) & 0.9104 & 0.9622 & 288.4 & 2.109 & 0.8286 & 327.9 \\
+    AdaBoost (Stumps / d=4) & 0.8320 & 0.9172 & 494.9 & 2.117 & 0.8273 & 402.2 \\
+    Gradient Boosting (sklearn) & 0.8656 & 0.9521 & 1045.3 & 1.670 & 0.8925 & 377.1 \\
+    XGBoost & 0.8992 & 0.9611 & \textbf{113.1} & 1.610 & 0.9001 & \textbf{83.1} \\
+    LightGBM & 0.9200 & \textbf{0.9669} & 235.9 & 1.642 & 0.8961 & 173.3 \\
+    \textbf{CatBoost} & \textbf{0.9248} & 0.9661 & 297.6 & \textbf{1.348} & \textbf{0.9299} & 105.7 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../figures/act8_boosting_comparison.png}
+  \caption{Activity~8: accuracy, ROC-AUC, Friedman1 RMSE, $R^2$, and training latency across Bagging and five boosting methods.}
+  \label{fig:act8}
+\end{figure}
+
+\section{Activity 9 (Slide 38): Boosting Optimization Strategies}
+
+On a noisy 40-feature dataset ($n=1{,}800$, $8$ informative, $24$ noise variables), Figure~\ref{fig:act9}a exposes why boosting requires early stopping: training log-loss drops near zero over $300$ trees while validation log-loss flattens after tree~$115$. Stopping early (\texttt{early\_\allowbreak{}stopping\_\allowbreak{}rounds=15}) halves training time ($0.38\to 0.18$~s) while lifting test accuracy ($0.8489\to 0.8556$). Applying Top-12 gain feature selection achieves the best overall performance ($\text{Acc}=0.8711$, $\text{AUC}=0.9267$) in just $0.07$~s---outperforming both 16-config XGBoost \texttt{GridSearchCV} ($\text{AUC}=0.9229$, $4.11$~s) and 12-config CatBoost \texttt{RandomizedSearchCV} ($\text{AUC}=0.9191$, $6.21$~s), confirming that removing irrelevant noise dimensions often yields higher gains per compute second than exhaustive tuning.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../figures/act9_boosting_optimization.png}
+  \caption{Activity~9: (a) train vs.\ validation log-loss showing early stopping at $115$ trees; (b) test ROC-AUC and runtime.}
+  \label{fig:act9}
+\end{figure}
+
+\section{Activity 10 (Slide 52): Imbalanced Learning, Nested CV+ES, and Native Categoricals}
+
+Three production XGBoost workflows (Slides~39--51) are verified in Table~\ref{tab:act10} and Figure~\ref{fig:act10}:
+\begin{enumerate}
+  \item \textbf{Imbalanced Binary Classification ($85\%/15\%$, $n=15{,}000$):} Standard XGBoost (\texttt{scale\_pos\_weight=1}) favors the majority class ($\text{Acc}=0.9213$, minority recall $=0.6617$). Setting \texttt{scale\_pos\_weight} $= n_{\text{neg}}/n_{\text{pos}} = 5.22$ boosts minority recall by $+20.4$~pp to $0.8657$ with an expected precision--recall trade-off ($0.8143\to 0.6148$), essential in fraud, medical, or insurance risk screening.
+  \item \textbf{5-Fold Stratified CV with Nested Early Stopping:} Splitting an internal $20\%$ validation fold inside each outer training fold prevents test leakage while adapting tree count per fold ($65$--$150$ trees, mean $110.2$), yielding tight generalization ($\text{AUC}=0.9332 \pm 0.0042$, minority $\text{F1}=0.7258$).
+  \item \textbf{Categorical Encoding \& \texttt{.ubj} Persistence ($n=5{,}000$):} Native partition-based categorical splits (\texttt{enable\_\allowbreak{}categorical=True}) outperform \texttt{OrdinalEncoder} in ranking ($\text{AUC}=0.9252$ vs.\ $0.9177$). Saving via Universal Binary JSON (\texttt{.ubj}) and reloading reproduces predictions bit-for-bit (\texttt{atol=1e-6}) once \texttt{iteration\_\allowbreak{}range=(0, best\_\allowbreak{}iteration+1)} is passed to \texttt{Booster.predict}.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Activity~10: imbalanced weighting ($n=15{,}000$), nested 5-fold CV+ES, and categorical encoding + \texttt{.ubj} reload.}
+  \label{tab:act10}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}lrrrrrl@{}}
+    \toprule
+    Experiment / Configuration & Acc & Prec (1) & Rec (1) & F1 (1) & ROC-AUC & Notes \\
+    \midrule
+    Standard XGB (\texttt{spw=1.0}) & 0.9213 & \textbf{0.8143} & 0.6617 & \textbf{0.7301} & 0.9324 & Majority-biased \\
+    Weighted XGB (\texttt{spw=5.22}) & 0.8912 & 0.6148 & \textbf{0.8657} & 0.7190 & 0.9299 & $+20.4$~pp minority recall \\
+    5-Fold Nested CV + ES (mean) & 0.8938 & --- & --- & 0.7258 & \textbf{0.9332} & $65$--$150$ trees/fold \\
+    \midrule
+    \texttt{OrdinalEncoder} + XGBoost ES & \textbf{0.8760} & --- & --- & 0.7173 & 0.9177 & External encoder artifact \\
+    Native \texttt{enable\_categorical=True} & 0.8667 & --- & --- & 0.7059 & \textbf{0.9252} & Exact \texttt{.ubj} reload verified \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\linewidth]{../figures/act10_xgboost_advanced.png}
+  \caption{Activity~10: (a) impact of \texttt{scale\_pos\_weight} on imbalanced metrics; (b) 5-fold CV with nested early stopping.}
+  \label{fig:act10}
+\end{figure}
+
+\section{Transcript-Based Video Summaries (Acts.\ 8 and 9)}
+
+\begin{itemize}
+  \item \textbf{Act.~8 Video (\texttt{LsK-xG1cLYA} --- StatQuest: AdaBoost, Clearly Explained):} Josh Starmer contrasts Random Forests with AdaBoost via three defining mechanisms: \emph{(1)} AdaBoost builds a forest of one-split \emph{stumps} (weak learners) rather than full trees; \emph{(2)} each stump receives a voting weight (\emph{Amount of Say}) $\alpha_t = \tfrac{1}{2}\ln\frac{1-\varepsilon_t}{\varepsilon_t}$ determined by its weighted total error (e.g., $\varepsilon=3/8 \Rightarrow \alpha=0.42$), rewarding accurate stumps and reversing worse-than-random ones; and \emph{(3)} sample weights are sequentially amplified for misclassified observations ($w_i e^{+\alpha_t}$) and shrunk for correctly classified ones ($w_i e^{-\alpha_t}$), then normalized and fed into weighted Gini splits or weighted bootstrap resampling so each new stump explicitly targets prior mistakes.
+  \item \textbf{Act.~9 Video (\texttt{3CC4N4z3GJc} --- StatQuest: Gradient Boost Part~1, Regression Main Ideas):} Using a six-person weight prediction dataset (height, favorite color, gender), Starmer demonstrates how Gradient Boosting initializes with a constant leaf equal to the sample mean, computes \emph{pseudo-residuals} ($y_i - \hat{y}_i$), and fits a fixed-size regression tree (typically $8$--$32$ leaves; $4$ in the walkthrough) directly to those residuals, averaging values when multiple residuals share a leaf. To prevent overfitting, each tree's update is shrunk by a \emph{learning rate} $\eta$ (taking small steps in the right direction), and successive trees iteratively reduce remaining residuals until convergence.
+\end{itemize}
+
+\begin{icsorefs}
+\bibitem{friedman2001} Friedman, J.H. Greedy function approximation: A gradient boosting machine. \textit{Ann.\ Stat.} \textbf{2001}, \textit{29}, 1189--1232.
+\bibitem{chen2016} Chen, T.; Guestrin, C. XGBoost: A scalable tree boosting system. \textit{Proc.\ 22nd ACM SIGKDD} \textbf{2016}, 785--794.
+\bibitem{ke2017} Ke, G.; Meng, Q.; Finley, T.; et al. LightGBM: A highly efficient gradient boosting decision tree. \textit{NeurIPS} \textbf{2017}, \textit{30}.
+\bibitem{prokhorenkova2018} Prokhorenkova, L.; Gusev, G.; Vorobev, A.; Dorogush, A.V.; Gulin, A. CatBoost: Unbiased boosting with categorical features. \textit{NeurIPS} \textbf{2018}, \textit{31}.
+\end{icsorefs}
+
+\end{document}

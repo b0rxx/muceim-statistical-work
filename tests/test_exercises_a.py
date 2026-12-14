@@ -106,3 +106,68 @@ def test_topic_02c_customer_classification_pipeline(tmp_path: Path) -> None:
     assert len(rows) == 13
     assert (tmp_path / "fig1_profit_and_roc.png").exists()
     assert (tmp_path / "fig2_omission_profit_curve.png").exists()
+
+
+def test_topic_03_boosting_methods(tmp_path: Path) -> None:
+    root = Path(__file__).resolve().parents[1]
+    mod = _load_module(root / "03" / "boosting-methods" / "src" / "experiments.py", "exp_03")
+
+    clf_res, reg_res = mod.run_activity_8_boosting_suite(tmp_path, seed=42, fast_mode=True)
+    assert len(clf_res) == 6 and len(reg_res) == 6
+    opt_rows = mod.run_activity_9_boosting_optimization(tmp_path, seed=42, fast_mode=True)
+    assert len(opt_rows) == 5
+    adv = mod.run_activity_10_xgboost_advanced(tmp_path, seed=42, fast_mode=True)
+    assert adv["categorical"][1]["ubj_reload_exact"] is True
+    assert (tmp_path / "act8_boosting_comparison.png").exists()
+    assert (tmp_path / "act9_boosting_optimization.png").exists()
+    assert (tmp_path / "act10_xgboost_advanced.png").exists()
+
+
+def test_topic_03c_hurricane_losses_pipeline(tmp_path: Path) -> None:
+    import numpy as np
+    import pandas as pd
+
+    root = Path(__file__).resolve().parents[1]
+    mod = _load_module(root / "03c" / "losses-prediction" / "src" / "pipeline.py", "pipe_03c")
+
+    rng = np.random.default_rng(42)
+    n_events = 180
+    ev_rows = []
+    loss_rows = []
+    for code in range(n_events):
+        is_hit = code < 30
+        base_d = rng.uniform(0.05, 0.35) if is_hit else rng.uniform(2.0, 8.0)
+        base_w = rng.uniform(95.0, 145.0) if is_hit else rng.uniform(35.0, 75.0)
+        for step in range(4):
+            ev_rows.append(
+                {
+                    "code": code,
+                    "x": mod.X_POI + base_d + 0.1 * step,
+                    "y": mod.Y_POI + 0.05 * step,
+                    "mslp": 940.0 if is_hit else 1002.0,
+                    "mws": max(20.0, base_w - 3.0 * step),
+                    "rmw": 35.0,
+                }
+            )
+        if code < 10:
+            loss_rows.append({"event_name": code, "losses_total": float(rng.uniform(130_000, 260_000))})
+        elif code < 30:
+            loss_rows.append({"event_name": code, "losses_total": float(rng.uniform(20_000, 105_000))})
+
+    merged = mod.build_event_feature_table(pd.DataFrame(ev_rows), pd.DataFrame(loss_rows), n_closest=5)
+    assert len(merged) == n_events
+    stage_a, stage_b, summary = mod.run_hurricane_hybrid_benchmark(merged, tmp_path, seed=42, fast_mode=True)
+    assert len(stage_a) == 5 and len(stage_b) == 6
+    assert summary["test_hybrid_basis_risk_usd"] >= 0.0
+    assert (tmp_path / "fig1_stage_a_classification.png").exists()
+    assert (tmp_path / "fig2_stage_b_basis_risk.png").exists()
+
+
+def test_topic_03d_dynamic_pricing_pwl_milp(tmp_path: Path) -> None:
+    root = Path(__file__).resolve().parents[1]
+    mod = _load_module(root / "03d" / "dynamic-pricing" / "src" / "pricing.py", "price_03d")
+
+    metrics, rows = mod.run_dynamic_pricing_benchmark(tmp_path, seed=42, fast_mode=True)
+    assert metrics["xgb_r2"] > metrics["linear_r2"]
+    assert len(rows) == 8  # 2 horizons x (QP + PSO + 2 PWL-MILP grids)
+    assert (tmp_path / "fig1_pricing_pwl_comparison.png").exists()

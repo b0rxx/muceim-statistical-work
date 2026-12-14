@@ -1,0 +1,91 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Project 03d (Act.\ 12, p.\ 6 + Optional Linearization) --- Block A2}
+  {Context-Aware Multi-Period Dynamic Pricing: Synthesis of Juan et al.\ (2025) and a Context-Conditioned PWL-MILP Linearization of XGBoost}
+  {03d/dynamic-pricing/}
+  {Multi-period dynamic pricing under inventory limits is central to revenue management in e-commerce, retail, and hospitality, yet classical exact formulations assume linear price--demand curves that fail under nonlinear competitor and promotional effects. This paper addresses Project~03d in two parts. First, we provide a structured synthesis of Juan, Men, Medina, and Escoto (2025), detailing their multi-period context-aware formulation, linear-demand QP benchmark, and PSO+XGBoost learnheuristic. Second, in the Optional Activity (\texttt{03d/\allowbreak{}dynamic-pricing/}), we propose a \textbf{Context-Conditioned Piecewise-Linear MILP (PWL-MILP)} linearization of XGBoost solved to global optimality via HiGHS (\texttt{scipy.\allowbreak{}optimize.\allowbreak{}milp}). Because each future period's context vector $\mathbf{c}_t$ is fixed at planning time, the multidimensional tree ensemble collapses into a 1D price-response table of $M$ breakpoints per period, yielding a compact Multiple-Choice Knapsack MILP with $T\cdot M$ binary variables and $T+1$ constraints. Across horizons $T\in\{12,24,48\}$ under nonlinear sigmoid reference-price demand (OLS $R^2=0.819$ vs.\ XGBoost $R^2=0.989$), \texttt{PWL-MILP(XGB, M=10)} slashes revenue gap to the true nonlinear oracle from $23.47\%$ (Linear QP) and $9.91\%$ (PSO+XGB) down to \textbf{$2.19\%$} at $T=24$ ($+27.8\%$ revenue over QP, $25.1$~ms vs.\ $50.1$~ms for PSO), and from $13.83\% / 9.39\%$ down to \textbf{$1.36\%$} at $T=48$ ($55.5$~ms). We further identify an ``Optimizer's Curse'' effect at overly fine grids ($M=40$) and quantify the MILP runtime scaling.}
+  {dynamic pricing; learnheuristics; XGBoost; piecewise-linear MILP; HiGHS; context-aware demand; optimizer's curse}
+
+\section{Structured Summary of Juan, Men, Medina \& Escoto (2025)}
+
+Juan et al.~\cite{juan2025} formulate the \textbf{context-aware, multi-period dynamic pricing problem} for a firm setting prices $p_t \in [p_{\min}, p_{\max}]$ over a finite horizon $t=1,\dots,T$ subject to limited initial inventory $Q$:
+\begin{equation}
+  \max_{\mathbf{p} \in [p_{\min}, p_{\max}]^T} \; \sum_{t=1}^{T} p_t \, D(p_t, \mathbf{c}_t)
+  \qquad \text{s.t.} \quad \sum_{t=1}^{T} D(p_t, \mathbf{c}_t) \le Q,
+\end{equation}
+where $\mathbf{c}_t \in \mathbb{R}^k$ encodes time-varying contextual features (customer income, loyalty, competitor prices, promotions, seasonality). Reviewing both contextual dynamic pricing (bandits, semi-parametric estimators, strategic manipulation, fairness) and multi-period inventory-constrained pricing, the authors note that most exact methods sacrifice demand realism for tractability.
+
+To bridge this gap, Juan et al.\ design a two-paradigm comparative framework:
+\begin{itemize}
+  \item \textbf{Exact Linear-Demand Benchmark (QP / MIQP):} First approximates $D(p_t, \mathbf{c}_t)$ linearly via regression ($\hat{D}_{\text{lin}} = \alpha + \beta_p p_t + \boldsymbol{\beta}_c^\top \mathbf{c}_t$), rendering total revenue a concave quadratic function of $\mathbf{p}$ solvable to global optimality by commercial QP/MIQP solvers (e.g., Gurobi). While fast and exact for the surrogate, re-evaluating its pricing schedule on \emph{true nonlinear market demand} leads to sharp revenue degradation due to model misspecification.
+  \item \textbf{Learnheuristic Framework (XGBoost + PSO):} Trains a nonlinear ML demand predictor (XGBoost) on historical transactions and embeds it inside a Particle Swarm Optimization (PSO) metaheuristic equipped with a feasibility-repair mechanism to enforce inventory bounds. Even though PSO does not certify global optimality, optimizing over an accurate nonlinear demand model consistently yields superior realized revenues compared to solving an exact QP on a misspecified linear surrogate.
+  \item \textbf{Open Research Direction Identified by Authors:} Exploring \emph{linearized} representations of nonlinear ML models (decision trees, neural networks, XGBoost) so exact MIP solvers can exploit nonlinear demand forecasts directly.
+\end{itemize}
+
+\section{Optional Activity: Context-Conditioned PWL-MILP Linearization of XGBoost}
+
+\subsection{Mathematical Formulation and Theoretical Support}
+Directly encoding an entire 220-tree XGBoost ensemble as Big-M MIP constraints requires tens of thousands of binary leaf-indicator variables and weak LP relaxations. However, we exploit a key structural property of multi-period context-aware pricing: \textbf{at planning time, the context vector $\mathbf{c}_t$ is a known constant in every period $t$, leaving only the scalar decision variable $p_t \in [p_{\min}, p_{\max}]$}. Consequently, evaluating $\hat{D}_{\text{XGB}}(p, \mathbf{c}_t)$ on $M$ price breakpoints $\pi_1 < \dots < \pi_M$ reduces the multidimensional ensemble to a 1D response table $(d_{t,m}, r_{t,m}) = (\hat{D}_{\text{XGB}}(\pi_m,\mathbf{c}_t),\, \pi_m d_{t,m})$ via a single vectorized inference pass. Introducing binary selection variables $x_{t,m} \in \{0,1\}$ yields a \textbf{Multiple-Choice Knapsack MILP}:
+\begin{equation}
+  \max_{x \in \{0,1\}^{T\times M}} \; \sum_{t=1}^{T}\sum_{m=1}^{M} r_{t,m}\, x_{t,m}
+  \quad \text{s.t.} \quad \sum_{m=1}^{M} x_{t,m} = 1 \; (\forall t), \qquad
+  \sum_{t=1}^{T}\sum_{m=1}^{M} d_{t,m}\, x_{t,m} \le Q.
+\end{equation}
+\textbf{Theoretical Guarantees:} \emph{(1) Approximation fidelity:} On smooth demand segments, piecewise-linear/grid error vanishes at rate $O((p_{\max}-p_{\min})^2 / M^2)$ while preserving arbitrary non-convexity, sigmoid cliffs, and competitor-price kinks that linear OLS cannot represent. \emph{(2) Exact global optimization:} Unlike PSO (whose $T$-dimensional continuous search suffers from curse-of-dimensionality and local traps as $T$ grows), Eq.~(2) has a tight LP relaxation (at most one fractional period $t^*$ in the continuous Multiple-Choice Knapsack relaxation!), allowing modern branch-and-cut solvers (HiGHS via \texttt{scipy.\allowbreak{}optimize.\allowbreak{}milp}) to certify global optimality in milliseconds.
+
+\subsection{Computational Experiments and Runtime Analysis}
+We simulate $n=4{,}000$ historical transactions with a realistic sigmoid competitor reference-price cliff and promotional interaction ($p_t \in [\$20,\$80]$). On the $20\%$ hold-out set, Linear OLS incurs $\text{RMSE}=11.69$ ($R^2=0.8193$), whereas XGBoost ($220$ trees, depth~$5$) achieves $\text{RMSE}=2.85$ ($R^2=0.9893$, $4.1\times$ lower error). Across horizons $T \in \{12, 24, 48\}$ with tight inventory ($Q=72\%$ of mid-price demand), Table~\ref{tab:pricing} and Figure~\ref{fig:pricing} benchmark Linear QP, PSO+XGBoost Learnheuristic ($35$ particles, $50$ iterations), and \texttt{PWL-MILP(XGB)} at $M \in \{10, 20, 40\}$ against a near-exact true-demand oracle ($M=60$).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Optional Activity: Realized nonlinear revenue, gap to true oracle, and solve time across $T\in\{12,24,48\}$.}
+  \label{tab:pricing}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}lrrr|rrr|rrr@{}}
+    \toprule
+    & \multicolumn{3}{c|}{Horizon $T=12$} & \multicolumn{3}{c|}{Horizon $T=24$} & \multicolumn{3}{c}{Horizon $T=48$} \\
+    Method & Rev (\$) & Gap (\%) & Time (ms) & Rev (\$) & Gap (\%) & Time (ms) & Rev (\$) & Gap (\%) & Time (ms) \\
+    \midrule
+    Exact Linear QP (OLS) & 16,132 & 4.41 & \textbf{2.5} & 25,910 & 23.47 & \textbf{2.2} & 63,441 & 13.83 & 25.4 \\
+    Learnheuristic (PSO+XGB) & 15,791 & 6.43 & 31.6 & 30,500 & 9.91 & 50.1 & 66,706 & 9.39 & 94.4 \\
+    \textbf{PWL-MILP (XGB, $M=10$)} & \textbf{16,490} & \textbf{2.29} & 17.2 & \textbf{33,113} & \textbf{2.19} & 25.1 & \textbf{72,618} & \textbf{1.36} & 55.5 \\
+    PWL-MILP (XGB, $M=20$) & 15,690 & 7.03 & 61.6 & 31,807 & 6.05 & 18.6 & 69,630 & 5.42 & 53.2 \\
+    PWL-MILP (XGB, $M=40$) & 15,589 & 7.63 & 55.2 & 31,316 & 7.50 & 168.1 & 69,519 & 5.57 & 211.9 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.93\linewidth]{../figures/fig1_pricing_pwl_comparison.png}
+  \caption{Optional Activity: (a) true nonlinear revenue curve vs.\ linear OLS, XGBoost, and PWL grid; (b) oracle gap and solve time at $T=48$.}
+  \label{fig:pricing}
+\end{figure}
+
+\subsection{Discussion: Accuracy Gains, Runtime Trade-Off, and the Optimizer's Curse}
+Three practical conclusions govern real-world deployment:
+\begin{enumerate}
+  \item \textbf{Superior Revenue over Both Linear QP and PSO:} \texttt{PWL-MILP(XGB, M=10)} wins at every horizon, cutting oracle gap from $23.47\% \to 2.19\%$ at $T=24$ ($+27.8\%$ revenue vs.\ Linear QP, $+8.6\%$ vs.\ PSO) and from $13.83\% \to 1.36\%$ at $T=48$ ($+14.5\%$ vs.\ QP, $+8.9\%$ vs.\ PSO).
+  \item \textbf{Computational Time Scaling:} Linear QP remains the fastest ($2$--$25$~ms) because it solves a single smooth $T$-variable problem. \texttt{PWL-MILP(XGB, M=10)} takes $17.2$~ms ($T=12$), $25.1$~ms ($T=24$), and $55.5$~ms ($T=48$)---roughly $2\times$--$10\times$ slower than Linear QP, yet \textbf{nearly $2\times$ faster than PSO+XGBoost} ($31.6$--$94.4$~ms) because XGBoost is queried only once in batch rather than $35\times 50=1{,}750$ times inside the swarm loop. Increasing grid resolution to $M=40$ quadruples binary variables ($T\cdot M = 1{,}920$ at $T=48$), raising HiGHS solve time to $211.9$~ms.
+  \item \textbf{Implicit Regularization Against the Optimizer's Curse:} Remarkably, $M=10$ outperforms $M=20$ and $M=40$ in \emph{true} realized revenue across all horizons. Because tree-ensemble predictions exhibit local step-function noise, an exact MILP over an ultra-dense grid ($M=40$) systematically selects breakpoints where XGBoost overestimates demand (the ``Optimizer's Curse''), whereas $M=10$ smooths tree artifacts while keeping solve times below $60$~ms.
+\end{enumerate}
+
+\section{Conclusions}
+
+Juan et al.~\cite{juan2025} convincingly demonstrate that solving an approximate linear pricing model exactly is inferior to optimizing over nonlinear ML demand predictions. Extending their future-work vision, our Context-Conditioned PWL-MILP linearization of XGBoost achieves the best of both worlds: near-oracle nonlinear revenue ($1.36\%$--$2.29\%$ gap) with certified global MILP optimality in $17$--$56$~ms, outperforming both Linear QP and PSO while revealing that moderate discretization ($M=10$) guards against tree-noise exploitation.
+
+\begin{icsorefs}
+\bibitem{juan2025} Juan, A.A.; Men, Y.; Medina, V.; Escoto, M. A Learnheuristic Algorithm for Context-Aware and Multi-Period Dynamic Pricing. \textit{Algorithms} \textbf{2025} (submitted manuscript, CIGIP-UPV).
+\bibitem{chen2016} Chen, T.; Guestrin, C. XGBoost: A scalable tree boosting system. \textit{Proc.\ 22nd ACM SIGKDD} \textbf{2016}, 785--794.
+\bibitem{huangfu2018} Huangfu, Q.; Hall, J.A.J. Parallelizing the dual revised simplex method (HiGHS). \textit{Math.\ Program.\ Comput.} \textbf{2018}, \textit{10}, 119--142.
+\end{icsorefs}
+
+\end{document}

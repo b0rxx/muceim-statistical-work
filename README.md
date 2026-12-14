@@ -11,7 +11,7 @@
     <img src="https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=flat-square&logo=scikitlearn&logoColor=white" alt="scikit-learn" />
     <img src="https://img.shields.io/badge/XGBoost%20%7C%20LGBM%20%7C%20CatBoost-ready-2e7d32?style=flat-square" alt="Boosting stack" />
     <img src="https://img.shields.io/badge/LaTeX-Tectonic-008080?style=flat-square&logo=latex&logoColor=white" alt="LaTeX Tectonic" />
-    <img src="https://img.shields.io/badge/pytest-7%2F7_passing-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" />
+    <img src="https://img.shields.io/badge/pytest-10%2F10_passing-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" />
     <img src="https://img.shields.io/badge/Ruff-0_errors-242424?style=flat-square&logo=ruff&logoColor=white" alt="Ruff" />
   </p>
 
@@ -36,7 +36,7 @@
 
 ## Resumen de estado
 
-- **Compañero A (`@b0rxx`, Persona 1)** — **7/18 actividades (`DONE`: Bloque `A1` completo — `01`, `02`, `02c`)** (61 pts — Supervisado Ensembles `01`–`03d` + Series Temporales `08a`–`08d`).
+- **Compañero A (`@b0rxx`, Persona 1)** — **12/18 actividades (`DONE`: Bloques `A1` y `A2` completos — `01`–`03d`)** (61 pts — solo falta Bloque `A3`: Series Temporales `08a`–`08d`).
 - **Compañero B (Persona 2)** — **0/15 actividades** (`PENDING`; 64 pts — Clustering `04`–`6b` + Reducción de Dimensionalidad `07`–`07b`).
 - **Auditoría Drive + OCR** — **33/33 actividades verificadas** sobre las 22 presentaciones `.pptx` (755 diapositivas, 407 enriquecidas con Apple Vision OCR).
 
@@ -52,9 +52,9 @@
 
 ### Bloque A2 — Boosting & Proyectos Supervisados (`03`, `03c`, `03d`)
 
-- [ ] **`PENDING` · Acts. 8–10 (`03`) — Boosting Methods** · `03/boosting-methods/` — AdaBoost, Gradient Boosting, XGBoost, LightGBM, CatBoost, optimización, desbalanceo, CV + ES, categóricas + 2 vídeos.
-- [ ] **`PENDING` · Act. 11 (`03c`) — Project: Losses Prediction** · `03c/losses-prediction/` — Resúmenes de Lemke (2025) y Men (2025) + arquitectura híbrida clasificación 3 clases + regresión pérdida parcial (`KingstonHotel` cat bond).
-- [ ] **`PENDING` · Act. 12 (`03d`) — Project: Dynamic Pricing** · `03d/dynamic-pricing/` — Resumen de Juan et al. (2025) + opcional linealización de modelo ML no lineal y análisis de tiempos.
+- [x] **`DONE` · Acts. 8–10 (`03`) — Boosting Methods** · [`03/boosting-methods/`](03/boosting-methods/) · [`paper.pdf`](03/boosting-methods/report/paper.pdf) — Comparativa de los 5 boosting vs. RF (`CatBoost` $R^2=0.930$, `LightGBM` AUC `0.967`, `XGBoost` `9.3x` más rápido que GBDT), optimización ES/FI/Grid/Random, `scale_pos_weight` (`+20.4 pp` recall minoritario), categóricas nativas + `.ubj` + 2 resúmenes verbatim de StatQuest.
+- [x] **`DONE` · Act. 11 (`03c`) — Project: Losses Prediction** · [`03c/losses-prediction/`](03c/losses-prediction/) · [`paper.pdf`](03c/losses-prediction/report/paper.pdf) — Resúmenes Lemke (2025) & Men (2025), 143.490 huracanes (`3.48M` filas), Etapa (a) `CatBoost 3-Class` Macro-F1 `0.6889` & `Hierarchical 2-Level` `0.6753` (`0.86 s`), Etapa (b) 6 regresores 5-fold CV y reducción de **-82.5 %** en *basis risk* (`$11.61M -> $2.03M`).
+- [x] **`DONE` · Act. 12 (`03d`) — Project: Dynamic Pricing** · [`03d/dynamic-pricing/`](03d/dynamic-pricing/) · [`paper.pdf`](03d/dynamic-pricing/report/paper.pdf) — Resumen Juan et al. (2025) + **Opcional PWL-MILP(XGBoost) en HiGHS**: baja el gap al oráculo no lineal de `23.47%` (QP) / `9.91%` (PSO) a **`2.19%`** en $T=24$ (`25.1 ms`) y **`1.36%`** en $T=48$ (`55.5 ms`).
 
 ### Bloque A3 — Series Temporales (`08a`, `08b`, `08c`, `08d`)
 

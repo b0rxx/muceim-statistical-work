@@ -1,0 +1,12 @@
+{
+  "n_events_total": 143490.0,
+  "n_test_events": 43047.0,
+  "best_stage_a_model": "CatBoost 3-Class (SqrtBal)",
+  "best_stage_a_macro_f1": 0.6889293559063164,
+  "best_stage_b_model": "Extra Trees Reg",
+  "best_stage_b_cv_rmse": 28032.642384768413,
+  "test_total_actual_payout_usd": 1865554.9,
+  "test_circle_basis_risk_usd": 11611538.3,
+  "test_hybrid_basis_risk_usd": 2034853.4762180378,
+  "basis_risk_reduction_vs_circle_pct": 82.47559088516259
+}

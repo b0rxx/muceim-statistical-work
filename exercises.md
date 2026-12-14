@@ -7,12 +7,12 @@
 | Bloque | Propietario | Temas / Documentos | Actividades | Carga (pts) | Estado |
 | :--- | :--- | :--- | :---: | :---: | :---: |
 | **`A1`** — Ensemble Learning & Bagging | **Compañero A (`@b0rxx`)** | `01`, `02`, `02c` | 7 | 24 | **`DONE` (7/7)** |
-| **`A2`** — Boosting & Proyectos Supervisados | **Compañero A (`@b0rxx`)** | `03`, `03c`, `03d` | 5 | 19 | `PENDING` |
+| **`A2`** — Boosting & Proyectos Supervisados | **Compañero A (`@b0rxx`)** | `03`, `03c`, `03d` | 5 | 19 | **`DONE` (5/5)** |
 | **`A3`** — Series Temporales | **Compañero A (`@b0rxx`)** | `08a`, `08b`, `08c`, `08d` | 6 | 18 | `PENDING` |
 | **`B1`** — Clustering, K-Means & HC | **Compañero B** | `04`, `05`, `05b`, `05c` | 8 | 35 | `PENDING` |
 | **`B2`** — Density-Based Clustering | **Compañero B** | `06`, `6b` | 3 | 16 | `PENDING` |
 | **`B3`** — Reducción de Dimensionalidad | **Compañero B** | `07`, `07b` | 4 | 13 | `PENDING` |
-| **Total** | **Equipo (A + B)** | **18 documentos con actividades** | **33** | **125** | **7/33** |
+| **Total** | **Equipo (A + B)** | **18 documentos con actividades** | **33** | **125** | **12/33** |
 
 *(Documentos sin actividades: `00 UPV Stat Learning Course Overview`, `00b Programming with Python 101`, `02b RF and ET Basic Concepts`, `02d Random Forest Advanced Concepts`.)*
 
@@ -56,31 +56,31 @@
 ---
 
 ### `03` — Boosting Methods: AdaBoost, Gradient Boosting, XGBoost (`03/boosting-methods/`) · `A2`
-- [ ] **Act. 8 (Pág. 25) — AdaBoost, Gradient Boosting, XGBoost, LightGBM y CatBoost** · ⚖️ `3 pts`
-  - [ ] Código original comparando los 5 métodos de boosting frente a bagging en calidad y tiempo de entrenamiento.
-  - [ ] Resumen del vídeo: `youtu.be/LsK-xG1cLYA`.
-- [ ] **Act. 9 (Pág. 38) — Optimización de Modelos Boosting (XGBoost y CatBoost)** · ⚖️ `3 pts`
-  - [ ] Código cubriendo importancia de variables, CV, *early stopping*, `GridSearchCV` y `RandomizedSearchCV` en XGBoost y CatBoost.
-  - [ ] Resumen del vídeo: `youtu.be/3CC4N4z3GJc`.
-- [ ] **Act. 10 (Pág. 52) — XGBoost Avanzado: Desbalanceo, CV + Early Stopping y Categóricas** · ⚖️ `2 pts`
-  - [ ] Código cubriendo clasificación binaria desbalanceada (`scale_pos_weight`), CV + *early stopping* y codificación nativa de variables categóricas (`enable_categorical=True`) + serialización `.ubj`.
+- [x] **Act. 8 (Pág. 25) — AdaBoost, Gradient Boosting, XGBoost, LightGBM y CatBoost** · ⚖️ `3 pts`
+  - [x] Código original comparando los 5 métodos de boosting frente a bagging en calidad y tiempo de entrenamiento.
+  - [x] Resumen del vídeo (`LsK-xG1cLYA`, StatQuest AdaBoost) desde transcripción verbatim en [`03/boosting-methods/report/paper.pdf`](03/boosting-methods/report/paper.pdf).
+- [x] **Act. 9 (Pág. 38) — Optimización de Modelos Boosting (XGBoost y CatBoost)** · ⚖️ `3 pts`
+  - [x] Código cubriendo importancia de variables, CV, *early stopping*, `GridSearchCV` y `RandomizedSearchCV` en XGBoost y CatBoost.
+  - [x] Resumen del vídeo (`3CC4N4z3GJc`, StatQuest Gradient Boost) desde transcripción verbatim.
+- [x] **Act. 10 (Pág. 52) — XGBoost Avanzado: Desbalanceo, CV + Early Stopping y Categóricas** · ⚖️ `2 pts`
+  - [x] Código cubriendo clasificación binaria desbalanceada (`scale_pos_weight`), CV + *early stopping* y codificación nativa de variables categóricas (`enable_categorical=True`) + serialización `.ubj` verificada.
 
 ---
 
 ### `03c` — Project: Losses Prediction (`03c/losses-prediction/`) · `A2`
-- [ ] **Act. 11 (Pág. 3) — Predicción de Pérdidas por Huracanes (Cat Bonds — Kingston Hotel)** · ⚖️ `8 pts`
-  - [ ] Leer y resumir los 2 artículos de `Selected Articles/`: Lemke-Verderame et al. (2025, Cat-in-a-Circle) y Men et al. (2025, Hybrid ML Framework).
-  - [ ] Analizar el preprocesado de las diapositivas sobre `stochastic_catalogue.csv` y `elt_singleasset_KingstonHotel.csv`.
-  - [ ] Construir etapa (a): clasificación multiclase (`non-payable`, `partially payable`, `fully payable`) comparando varios clasificadores.
-  - [ ] Construir etapa (b): regresión de pérdida real para eventos parcialmente pagables comparando varios regresores.
-  - [ ] Documentar resultados y arquitectura híbrida en informe PDF.
+- [x] **Act. 11 (Pág. 3) — Predicción de Pérdidas por Huracanes (Cat Bonds — Kingston Hotel)** · ⚖️ `8 pts`
+  - [x] Leer y resumir los 2 artículos de `Selected Articles/`: Lemke-Verderame et al. (2025, Cat-in-a-Circle) y Men et al. (2025, Hybrid ML Framework).
+  - [x] Analizar el preprocesado de las diapositivas sobre `stochastic_catalogue.csv` (3,48M filas / 143.490 eventos) y `elt_singleasset_KingstonHotel.csv`.
+  - [x] Construir etapa (a): clasificación multiclase (`non-payable`, `partially payable`, `fully payable`) comparando 5 clasificadores (`CatBoost 3-Class` Macro-F1 `0.6889`, `Hierarchical 2-Level` `0.6753` en `0.86 s`).
+  - [x] Construir etapa (b): regresión de pérdida real para eventos parcialmente pagables (6 regresores 5-fold CV + `-82.5%` *basis risk* end-to-end frente a Cat-in-a-Circle).
+  - [x] Documentar resultados y arquitectura híbrida en informe PDF de 3 páginas ([`03c/losses-prediction/report/paper.pdf`](03c/losses-prediction/report/paper.pdf)).
 
 ---
 
 ### `03d` — Project: Dynamic Pricing (`03d/dynamic-pricing/`) · `A2`
-- [ ] **Act. 12 (Pág. 6) — Learnheuristic para Dynamic Pricing** · ⚖️ `3 pts`
-  - [ ] Leer y resumir Juan et al. (2025) *A Learnheuristic Algorithm for Context-Aware and Multi-Period Dynamic Pricing*.
-  - [ ] *(Opcional)* Proponer y validar computacionalmente una linealización a trozos (PWL / árboles de regresión linealizados) de un modelo ML no lineal sustituyendo la demanda lineal, analizando ganancia en ingresos y efecto en tiempos de cómputo.
+- [x] **Act. 12 (Pág. 6) — Learnheuristic para Dynamic Pricing** · ⚖️ `3 pts`
+  - [x] Leer y resumir Juan et al. (2025) *A Learnheuristic Algorithm for Context-Aware and Multi-Period Dynamic Pricing*.
+  - [x] *(Opcional)* Proponer y validar computacionalmente una **linealización PWL-MILP condicionada por contexto** de XGBoost resuelta con HiGHS (`scipy.optimize.milp`) frente a Linear QP y PSO+XGBoost en $T\in\{12,24,48\}$ ([`03d/dynamic-pricing/report/paper.pdf`](03d/dynamic-pricing/report/paper.pdf)).
 
 ---
 

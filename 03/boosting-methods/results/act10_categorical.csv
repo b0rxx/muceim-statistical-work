@@ -1,0 +1,3 @@
+encoding,test_acc,test_f1,test_auc,fit_time_s,ubj_reload_exact
+OrdinalEncoder + XGBoost ES,0.876,0.7173252279635258,0.9177225097594145,0.06171666597947478,True
+Native Categorical (enable_categorical=True),0.8666666666666667,0.7058823529411765,0.9252365251592325,0.05379483406431973,True
