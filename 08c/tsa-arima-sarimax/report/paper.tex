@@ -1,0 +1,127 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Topic 08c (Optional Acts.\ 16--17, pp.\ 37, 51) --- Block A3}
+  {Optional Activities: Box--Jenkins ARIMA, Auto-SARIMA Selection, Exogenous SARIMAX Forecasting, and Video Synthesis}
+  {08c/tsa-arima-sarimax/}
+  {Autoregressive integrated moving-average models formalize temporal dependence through lagged values, differencing for stationarity, and moving-average error feedback, while seasonal and exogenous extensions (SARIMA / ARIMAX / SARIMAX) incorporate periodic cycles and external covariates. Addressing Optional Activities~16 (Slide~37) and~17 (Slide~51) of Topic~08c (\texttt{08c/\allowbreak{}tsa-arima-sarimax/}), we implement an automated AIC/BIC Box--Jenkins selection engine (\texttt{shared/\allowbreak{}algorithms/\allowbreak{}timeseries/}) and evaluate it across two real course datasets alongside a verbatim-transcript summary of the assigned ARIMAX/SARIMAX tutorial video (\texttt{9Kc5vuC48ME}). On \texttt{AirPassengers.csv}, Augmented Dickey--Fuller (ADF) tests confirm that raw ($p=0.9919$), log-transformed ($p=0.4224$), and first-differenced ($p=0.0711$) series remain non-stationary until combined regular and seasonal differencing $\Delta\Delta_{12}\ln y_t$ yields strong stationarity ($\text{ADF}=-4.443, p=0.0002$). On the 24-month test horizon, AIC-selected \texttt{Auto-SARIMA(1,1,0)(0,1,1,12)} cuts AIC by $141.3$ points ($-203.1\to -344.4$) and lowers test RMSE by $57.5\%$ ($107.62\to 45.74$, $\text{MAPE}=9.07\%$) over non-seasonal \texttt{Auto-ARIMA(2,1,1)}. On stationary daily water demand (\texttt{meter\_\allowbreak{}data\_\allowbreak{}test.csv}, $\text{ADF}=-7.732, p<0.0001$), incorporating weather and holiday regressors in \texttt{ARIMAX(1,0,1)} lowers 14-day RMSE ($10.47\to 10.17$, $\text{MAPE}=6.64\%$), while \texttt{SARIMA(1,0,1)(1,0,1,7)} minimizes in-sample AIC ($2{,}636.9$).}
+  {ARIMA; SARIMA; ARIMAX; SARIMAX; Box--Jenkins; ADF test; ACF; PACF; exogenous regressors}
+
+\section{Optional Activity 16 (Slide 37): Box--Jenkins, ADF, ACF/PACF, and Auto-ARIMA}
+
+A general multiplicative $\text{SARIMAX}(p,d,q)(P,D,Q)_s$ process relates a series $y_t$ to exogenous covariates $\mathbf{x}_t$ via lag operator $B$ ($B y_t = y_{t-1}$):
+\begin{equation}
+  \phi_p(B)\,\Phi_P(B^s)\,(1-B)^d(1-B^s)^D \left(y_t - \boldsymbol{\beta}^\top \mathbf{x}_t\right)
+  = \theta_q(B)\,\Theta_Q(B^s)\,\varepsilon_t, \qquad \varepsilon_t \sim \mathcal{WN}(0, \sigma^2).
+\end{equation}
+Following the Box--Jenkins workflow (Slides~2--36): \emph{(1)~Identification:} inspect rolling mean/variance (Figure~\ref{fig:acf}a) and run the Augmented Dickey--Fuller (ADF) unit-root test; \emph{(2)~Estimation:} select $(p,d,q)(P,D,Q)_s$ via ACF/PACF cutoffs and automated AIC/BIC minimization (\texttt{grid\_\allowbreak{}search\_\allowbreak{}sarimax}, our reproducible \texttt{auto\_\allowbreak{}arima} equivalent); \emph{(3)~Diagnostics:} verify white-noise residuals via Ljung--Box tests.
+
+Table~\ref{tab:adf} documents the exact stationarity progression: \texttt{AirPassengers} requires both log stabilization (converting multiplicative variance to additive) and combined differencing $\Delta\Delta_{12}\ln y_t$ before rejecting the unit-root null at $5\%$ ($p=0.0002$). Figure~\ref{fig:acf}b--c shows sharp lag-1 and lag-12 cutoffs in ACF and PACF of $\Delta\Delta_{12}\ln y_t$, pointing directly to low-order $(1,1,0)(0,1,1)_{12}$ dynamics---precisely the specification selected automatically by AIC ($-344.4$, Ljung--Box $p > 0.05$). Conversely, daily water consumption (\texttt{meter\_\allowbreak{}data\_\allowbreak{}test.csv}) is already stationary in levels ($\text{ADF}=-7.732, p < 0.0001 \Rightarrow d=0$).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Optional Activity~16: Augmented Dickey--Fuller (ADF) stationarity tests across transformations.}
+  \label{tab:adf}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}lrrrrl@{}}
+    \toprule
+    Series / Transformation & ADF Statistic & $p$-Value & Lags Used & 5\% Crit.\ Val. & Stationary (5\%)? \\
+    \midrule
+    \texttt{AirPassengers} (raw) & $+0.815$ & 0.9919 & 13 & $-2.884$ & No (trend + seasonality) \\
+    $\ln(\texttt{AirPassengers})$ & $-1.717$ & 0.4224 & 13 & $-2.884$ & No (variance stabilized only) \\
+    $\Delta_1 \ln(\texttt{AirPassengers})$ & $-2.717$ & 0.0711 & 14 & $-2.884$ & No (residual seasonal root) \\
+    \textbf{$\Delta_1 \Delta_{12} \ln(\texttt{AirPassengers})$} & \textbf{$-4.443$} & \textbf{0.0002} & 12 & $-2.887$ & \textbf{Yes (ready for SARIMA)} \\
+    \textbf{Daily Water Demand (raw)} & \textbf{$-7.732$} & \textbf{0.0000} & 6 & $-2.870$ & \textbf{Yes ($d=0$)} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{../figures/fig1_stationarity_acf_pacf.png}
+  \caption{Optional Activity~16: (a) 12-month rolling mean/std showing non-stationarity; (b--c) ACF and PACF of $\Delta\Delta_{12}\ln y_t$.}
+  \label{fig:acf}
+\end{figure}
+
+\begin{icsoalg}{Algorithm 1: Automated Box--Jenkins AIC/BIC Model Selection (\texttt{grid\_\allowbreak{}search\_\allowbreak{}sarimax})}
+  \item \algkw{Input:} Training series $y_{1:T}$ (log-transformed if multiplicative), differencing $(d, D, s)$, candidate grids $\mathcal{P}, \mathcal{Q}, \mathcal{P}_s, \mathcal{Q}_s$.
+  \item \algkw{For each} $(p, q, P, Q) \in \mathcal{P}\times\mathcal{Q}\times\mathcal{P}_s\times\mathcal{Q}_s$: fit $\text{SARIMAX}(p,d,q)(P,D,Q)_s$ via Kalman-filter MLE.
+  \item \algkw{Rank} converged candidates by $\text{AIC} = 2k - 2\ln\hat{L}$ (breaking ties via $\text{BIC} = k\ln T - 2\ln\hat{L}$).
+  \item \algkw{Validate} residuals of the top model with the Ljung--Box portmanteau test ($H_0$: white noise) and return the parsimonious winner.
+\end{icsoalg}
+
+Table~\ref{tab:grid} lists the top-6 candidates returned by our automated search on $\ln(\texttt{AirPassengers})$. Notice how information criteria enforce parsimony: adding extra AR/MA terms in $(2,1,0)(0,1,1)_{12}$ or $(1,1,1)(0,1,1)_{12}$ increases both AIC and BIC, confirming $(1,1,0)(0,1,1)_{12}$ as the unique optimum under both criteria.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Optional Activity~16: Top-6 Auto-SARIMA candidates on $\ln(\texttt{AirPassengers})$ ranked by AIC.}
+  \label{tab:grid}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.88}
+  \begin{tabular}{@{}lllrrl@{}}
+    \toprule
+    Rank & Order $(p,d,q)$ & Seasonal $(P,D,Q)_s$ & AIC & BIC & Selection Outcome \\
+    \midrule
+    \textbf{1} & \textbf{$(1,1,0)$} & \textbf{$(0,1,1)_{12}$} & \textbf{$-344.39$} & \textbf{$-336.76$} & \textbf{Selected (lowest AIC \& BIC)} \\
+    2 & $(0,1,1)$ & $(1,1,0)_{12}$ & $-343.45$ & $-335.79$ & Near-equivalent parsimonious MA/SAR \\
+    3 & $(2,1,0)$ & $(0,1,1)_{12}$ & $-342.37$ & $-332.20$ & Extra AR lag penalized ($+2.02$ AIC) \\
+    4 & $(0,1,1)$ & $(0,1,1)_{12}$ & $-340.69$ & $-333.09$ & Classic ``airline model''~\cite{box2015} \\
+    5 & $(1,1,0)$ & $(1,1,0)_{12}$ & $-339.65$ & $-332.02$ & Pure autoregressive seasonal form \\
+    6 & $(1,1,1)$ & $(0,1,1)_{12}$ & $-339.17$ & $-329.04$ & Over-parameterized ($+5.22$ AIC) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Optional Activity 17 (Slide 51): ARIMA, SARIMA, SARIMAX, and Video Summary}
+
+\subsection{Empirical Comparison on Airline and Daily Water Consumption Series}
+Table~\ref{tab:bench} and Figure~\ref{fig:fc} contrast non-seasonal ARIMA, seasonal SARIMA, and exogenous ARIMAX/SARIMAX models on strict chronological hold-out sets. On \texttt{AirPassengers} ($24$-month test), non-seasonal Auto-ARIMA$(2,1,1)$ collapses to a flat trend-drifting curve ($\text{RMSE}=107.62$, $\text{MAPE}=16.22\%$), whereas Auto-SARIMA$(1,1,0)(0,1,1)_{12}$ tracks annual cycles accurately ($\text{RMSE}=45.74$, $\text{MAPE}=9.07\%$, $-57.5\%$ RMSE). On daily water consumption ($14$-day test) using external weather and calendar covariates (\texttt{temp\_\allowbreak{}max}, \texttt{rain}, \texttt{holiday}), adding exogenous predictors in ARIMAX$(1,0,1)$ lowers test RMSE ($10.47\to 10.17$) and MAPE ($6.92\%\to 6.64\%$), while weekly seasonality in SARIMA$(1,0,1)(1,0,1)_7$ achieves the lowest in-sample AIC ($2{,}636.9$, $\text{RMSE}=10.22$). Combining both in SARIMAX yields competitive forecasts ($\text{MAPE}=6.78\%$) with slightly higher AIC ($2{,}675.4$) due to extra covariate parameters on a $351$-day sample.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Optional Activity~17: Chronological hold-out comparison across ARIMA, SARIMA, ARIMAX, and SARIMAX.}
+  \label{tab:bench}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.88}
+  \begin{tabular}{@{}llrrrrr@{}}
+    \toprule
+    Dataset (Hold-Out) & Model Specification & AIC & BIC & MAD & RMSE & MAPE (\%) \\
+    \midrule
+    \texttt{AirPassengers} ($h=24\text{m}$) & Auto-ARIMA$(2,1,1)$ & $-203.1$ & $-192.1$ & 81.64 & 107.62 & 16.22 \\
+    \texttt{AirPassengers} ($h=24\text{m}$) & \textbf{Auto-SARIMA$(1,1,0)(0,1,1)_{12}$} & \textbf{$-344.4$} & \textbf{$-336.4$} & \textbf{41.98} & \textbf{45.74} & \textbf{9.07} \\
+    \midrule
+    Water Demand ($h=14\text{d}$) & ARIMA$(1,0,1)$ & 2,678.9 & 2,690.5 & 8.45 & 10.47 & 6.92 \\
+    Water Demand ($h=14\text{d}$) & \textbf{ARIMAX$(1,0,1)$ + Exog} & 2,728.3 & 2,751.4 & \textbf{8.12} & \textbf{10.17} & \textbf{6.64} \\
+    Water Demand ($h=14\text{d}$) & SARIMA$(1,0,1)(1,0,1)_7$ & \textbf{2,636.9} & \textbf{2,656.0} & 8.24 & 10.22 & 6.73 \\
+    Water Demand ($h=14\text{d}$) & SARIMAX$(1,0,1)(1,0,1)_7$ + Exog & 2,675.4 & 2,706.0 & 8.30 & 10.31 & 6.78 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\linewidth]{../figures/fig2_arima_sarimax_forecasts.png}
+  \caption{Optional Activity~17: (a) Auto-ARIMA vs.\ Auto-SARIMA on \texttt{AirPassengers}; (b) ARIMA, ARIMAX, and SARIMAX on daily water demand.}
+  \label{fig:fc}
+\end{figure}
+
+\subsection{Transcript-Based Summary of Assigned Video (\texttt{9Kc5vuC48ME})}
+In \emph{TS Forecasting Using ARIMAX and SARIMAX in Python} (\texttt{youtu.be/\allowbreak{}9Kc5vuC48ME}, $2{,}673$ transcribed words), the instructor extends univariate ARIMA/SARIMA by adding the ``X'' component---an \emph{exogenous} external variable that influences the target series without being predicted by it (e.g., macroeconomic inflation affecting monthly sales or agricultural output). Using a three-column dataset (\texttt{Month}, \texttt{Sales}, and synthetic \texttt{Inflation} in $[1,5]$), the walkthrough demonstrates how \texttt{statsmodels.\allowbreak{}tsa.\allowbreak{}statespace.\allowbreak{}sarimax.\allowbreak{}SARIMAX} unifies both models under one API: passing \texttt{exog=train\_\allowbreak{}exog} with \texttt{order=(p,d,q)} and \texttt{seasonal\_\allowbreak{}order=(P,D,Q,s)} fits a full \textbf{SARIMAX} model, whereas omitting \texttt{seasonal\_\allowbreak{}order} reduces the exact same estimator to \textbf{ARIMAX}. Crucially, forecasting $h$ future steps requires supplying future exogenous values (\texttt{exog=test\_\allowbreak{}exog}) to \texttt{.forecast()} or \texttt{.predict()}, reminding practitioners that external drivers must be known or reliably forecasted ahead of time.
+
+\section{Conclusions}
+
+Combining formal unit-root diagnostics (ADF), ACF/PACF inspection, and automated AIC/BIC model selection prevents both under-differencing and seasonal misspecification: Auto-SARIMA cuts 24-month airline RMSE by $57.5\%$ over non-seasonal ARIMA, while exogenous weather and calendar regressors improve 14-day water demand accuracy ($\text{MAPE}=6.64\%$).
+
+\begin{icsorefs}
+\bibitem{box2015} Box, G.E.P.; Jenkins, G.M.; Reinsel, G.C.; Ljung, G.M. \textit{Time Series Analysis: Forecasting and Control}, 5th ed.; Wiley: Hoboken, NJ, 2015.
+\bibitem{hyndman2021} Hyndman, R.J.; Athanasopoulos, G. \textit{Forecasting: Principles and Practice}, 3rd ed.; OTexts: Melbourne, 2021.
+\end{icsorefs}
+
+\end{document}

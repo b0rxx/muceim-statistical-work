@@ -8,11 +8,11 @@
 | :--- | :--- | :--- | :---: | :---: | :---: |
 | **`A1`** — Ensemble Learning & Bagging | **Compañero A (`@b0rxx`)** | `01`, `02`, `02c` | 7 | 24 | **`DONE` (7/7)** |
 | **`A2`** — Boosting & Proyectos Supervisados | **Compañero A (`@b0rxx`)** | `03`, `03c`, `03d` | 5 | 19 | **`DONE` (5/5)** |
-| **`A3`** — Series Temporales | **Compañero A (`@b0rxx`)** | `08a`, `08b`, `08c`, `08d` | 6 | 18 | `PENDING` |
+| **`A3`** — Series Temporales | **Compañero A (`@b0rxx`)** | `08a`, `08b`, `08c`, `08d` | 6 | 18 | **`DONE` (6/6)** |
 | **`B1`** — Clustering, K-Means & HC | **Compañero B** | `04`, `05`, `05b`, `05c` | 8 | 35 | `PENDING` |
 | **`B2`** — Density-Based Clustering | **Compañero B** | `06`, `6b` | 3 | 16 | `PENDING` |
 | **`B3`** — Reducción de Dimensionalidad | **Compañero B** | `07`, `07b` | 4 | 13 | `PENDING` |
-| **Total** | **Equipo (A + B)** | **18 documentos con actividades** | **33** | **125** | **12/33** |
+| **Total** | **Equipo (A + B)** | **18 documentos con actividades** | **33** | **125** | **18/33** |
 
 *(Documentos sin actividades: `00 UPV Stat Learning Course Overview`, `00b Programming with Python 101`, `02b RF and ET Basic Concepts`, `02d Random Forest Advanced Concepts`.)*
 
@@ -85,34 +85,34 @@
 ---
 
 ### `08a` — Preprocessing Time Series Data with Python (`08a/ts-preprocessing/`) · `A3`
-- [ ] **Act. 13 (Pág. 16, Opcional) — Preprocesado Temporal con pandas + GenAI** · ⚖️ `2 pts`
-  - [ ] *(Opcional)* Ejemplo original completo cubriendo `Timestamp`, `Period`, `date_range`, `to_datetime`, `shift`/`div`/`sub`/`mul`, normalización y tasas de crecimiento, `concat`, `asfreq()` y `resample()` sobre datasets del curso (`google.csv`, `msft_aapl.csv`, `sp500.csv`, `stock_data.csv`).
-  - [ ] *(Opcional)* Análisis comparativo razonado de herramientas GenAI para preprocesamiento de datos temporales con ejemplos concretos.
+- [x] **Act. 13 (Pág. 16, Opcional) — Preprocesado Temporal con pandas + GenAI** · ⚖️ `2 pts`
+  - [x] *(Opcional)* Ejemplo original completo cubriendo `Timestamp`, `Period`, `date_range`, `to_datetime`, `shift`/`div`/`sub`/`mul`, normalización base 100 y tasas de crecimiento, `concat`, `asfreq()` y `resample()` sobre datasets del curso (`google.csv`, `msft_aapl.csv`, `sp500.csv`).
+  - [x] *(Opcional)* Análisis comparativo razonado de herramientas GenAI para preprocesamiento de datos temporales con ejemplos concretos ([`08a/ts-preprocessing/report/paper.pdf`](08a/ts-preprocessing/report/paper.pdf)).
 
 ---
 
 ### `08b` — TSA 101 and Exponential Smoothing (`08b/tsa-exp-smoothing/`) · `A3`
-- [ ] **Act. 14 (Pág. 23, Opcional) — Componentes, Medias Móviles, Tendencia y Precisión** · ⚖️ `2 pts`
-  - [ ] *(Opcional)* Ejemplos numéricos reproducibles cubriendo tendencia, estacionalidad aditiva vs. multiplicativa, medias móviles, análisis de tendencia, descomposición clásica y métricas MAD, MSD y MAPE.
-- [ ] **Act. 15 (Pág. 42, Opcional) — Suavizado Exponencial (SES, Holt, Holt-Winters)** · ⚖️ `2 pts`
-  - [ ] *(Opcional)* Ejemplos numéricos de medias móviles ponderadas, SES ($\alpha$), Holt ($\alpha, \gamma$) y Holt-Winters aditivo/multiplicativo ($\alpha, \gamma, \delta$) sobre `AirPassengers.csv` / `Riverc.csv`.
+- [x] **Act. 14 (Pág. 23, Opcional) — Componentes, Medias Móviles, Tendencia y Precisión** · ⚖️ `2 pts`
+  - [x] *(Opcional)* Ejemplos numéricos reproducibles cubriendo tendencia, estacionalidad aditiva vs. multiplicativa, medias móviles (`WMA(4)` `MAPE=3.09%` en `Riverc.csv`), análisis de tendencia, descomposición clásica y métricas MAD, MSD, RMSE y MAPE.
+- [x] **Act. 15 (Pág. 42, Opcional) — Suavizado Exponencial (SES, Holt, Holt-Winters)** · ⚖️ `2 pts`
+  - [x] *(Opcional)* Ejemplos numéricos de SES ($\alpha$), Holt ($\alpha, \gamma$) y Holt-Winters aditivo/multiplicativo ($\alpha, \gamma, \delta$) en `AirPassengers.csv` (`h=24m`, HW Multiplicativo `MAPE=6.39%`, `RMSE=32.49`) en [`08b/tsa-exp-smoothing/report/paper.pdf`](08b/tsa-exp-smoothing/report/paper.pdf).
 
 ---
 
 ### `08c` — TSA with ARIMA and SARIMAX Models (`08c/tsa-arima-sarimax/`) · `A3`
-- [ ] **Act. 16 (Pág. 37, Opcional) — ACF/PACF, Box-Jenkins, AR/MA/ARMA/ARIMA y auto_arima** · ⚖️ `2 pts`
-  - [ ] *(Opcional)* Ejemplos numéricos con rezagos, ACF/PACF, diferenciación, test ADF, selección por AIC/BIC (equivalente a `auto_arima`) y diagnosis de residuos.
-- [ ] **Act. 17 (Pág. 51, Opcional) — ARIMA, SARIMA y SARIMAX + Vídeo** · ⚖️ `3 pts`
-  - [ ] *(Opcional)* Reproducción documentada de exploración, *rolling statistics*, test ADF, ARIMA, SARIMA y SARIMAX con variables exógenas y figuras comentadas.
-  - [ ] *(Opcional)* Resumen del vídeo *TS forecasting using ARIMAX and SARIMAX in Python* (`youtu.be/9Kc5vuC48ME`).
+- [x] **Act. 16 (Pág. 37, Opcional) — ACF/PACF, Box-Jenkins, AR/MA/ARMA/ARIMA y auto_arima** · ⚖️ `2 pts`
+  - [x] *(Opcional)* Ejemplos numéricos con rezagos, ACF/PACF, diferenciación $\Delta\Delta_{12}\ln y_t$, test ADF ($p=0.0002$), selección AIC/BIC (`grid_search_sarimax`, top-6 candidatos) y diagnosis Ljung-Box de residuos.
+- [x] **Act. 17 (Pág. 51, Opcional) — ARIMA, SARIMA y SARIMAX + Vídeo** · ⚖️ `3 pts`
+  - [x] *(Opcional)* Reproducción documentada de exploración, *rolling statistics*, test ADF, Auto-ARIMA vs. Auto-SARIMA (`-57.5%` RMSE en `AirPassengers`), y ARIMA/ARIMAX/SARIMA/SARIMAX con exógenas de clima/festivos (`meter_data_test.csv`, `MAPE=6.64%`).
+  - [x] *(Opcional)* Resumen verbatim del vídeo *TS forecasting using ARIMAX and SARIMAX in Python* (`youtu.be/9Kc5vuC48ME`) en [`08c/tsa-arima-sarimax/report/paper.pdf`](08c/tsa-arima-sarimax/report/paper.pdf).
 
 ---
 
 ### `08d` — Project: AQUAWISE Forecasting Models (`08d/aquawise-forecasting/`) · `A3`
-- [ ] **Act. 18 (Pág. 31) — Proyecto AQUAWISE: Previsión de Consumo de Agua + Docker** · ⚖️ `7 pts`
-  - [ ] Resumir el enfoque AQUAWISE de las diapositivas (inferencia batch vs. tiempo real, Holt-Winters 7 días, XGBoost 2–3 semanas, arquitectura Docker).
-  - [ ] Construir `Dockerfile` propio, ejecutar el contenedor y generar capturas / evidencia de inferencia reproducible sobre `meter_data_test.csv`.
-  - [ ] Mejorar los modelos base con arquitecturas alternativas (LightGBM, CatBoost, SARIMAX, Ensemble Stacking temporal con lags y variables calendario) y documentar la mejora en informe PDF.
+- [x] **Act. 18 (Pág. 31) — Proyecto AQUAWISE: Previsión de Consumo de Agua + Docker** · ⚖️ `7 pts`
+  - [x] Resumir el enfoque AQUAWISE de las diapositivas (inferencia batch vs. tiempo real, Holt-Winters 7 días, XGBoost 2–3 semanas, arquitectura Docker).
+  - [x] Construir `Dockerfile` propio (`aquawise-forecast:v2`), ejecutar el contenedor verificado con Colima/Docker (`hw` `0.03 s`, `ensemble` `0.14 s`) y generar evidencia en `figures/fig2_docker_container.png`.
+  - [x] Auditar la fuga de rezagos *teacher-forced* de Diap. 29 y mejorar los modelos base bajo evaluación walk-forward recursiva (`h=7d` y `h=14d`): `CatBoost (m=365)` logra mejor RMSE (`10.89 L` / `11.73 L`, `Last-7d MAPE=6.00%`) y `AQUAWISE v2 Hybrid Ensemble` / `Ridge` superan consistentemente ambos baselines ([`08d/aquawise-forecasting/report/paper.pdf`](08d/aquawise-forecasting/report/paper.pdf)).
 
 ---
 

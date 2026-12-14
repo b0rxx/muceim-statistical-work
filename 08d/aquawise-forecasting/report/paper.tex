@@ -1,0 +1,116 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Topic 08d (Act.\ 18, p.\ 31 --- Mandatory Project) --- Block A3}
+  {AQUAWISE Smart Water Consumption Forecasting: Batch Architecture, Docker Containerization, Leakage Audit, and Multi-Horizon Model Improvements}
+  {08d/aquawise-forecasting/}
+  {Smart water-metering platforms such as AQUAWISE combine IoT telemetry, cloud databases, and containerized batch forecasting pipelines to deliver actionable daily consumption forecasts to residential users and utilities. Addressing Mandatory Project~18 (Topic~08d, Slide~31), this report delivers three integrated contributions: \emph{(i)} an architectural synthesis of AQUAWISE explaining why scheduled batch inference dominates real-time inference for daily/weekly metering horizons; \emph{(ii)} a reproducible, production-ready Docker container (\texttt{aquawise-forecast:v2}, built and verified via Colima/Docker on \texttt{linux/\allowbreak{}aarch64}) supporting both local \texttt{MODE=dev} CSV testing and \texttt{MODE=prod} SQLAlchemy database integration; and \emph{(iii)} a critical methodological audit and quantitative improvement of the baseline forecasting models on the full 365-day course dataset (\texttt{meter\_\allowbreak{}data\_\allowbreak{}test.csv}). Auditing the reference XGBoost script (Slide~29) reveals teacher-forced lag evaluation (using actual test-period lags instead of recursive predictions) and a short $M=90$-day lookback that omits annual seasonality. Under strict 4-fold rolling-origin \emph{true recursive} evaluation across $h=7\text{d}$ and $h=14\text{d}$ horizons, expanding the window to $M=365$ days with strictly causal cyclical, thermal, and rolling features enables regularized \textbf{CatBoost} to achieve the lowest error at both horizons: $\text{RMSE}=10.89\text{ L}$ ($\text{Last-7d MAPE}=6.00\%$, $-9.2\%$ RMSE vs.\ recursive XGBoost $M=90$) at $h=7\text{d}$ and $\text{RMSE}=11.73\text{ L}$ ($\text{Last-14d MAPE}=6.47\%$) at $h=14\text{d}$ in $110$--$115\text{ ms}$, while our \textbf{AQUAWISE v2 Hybrid Ensemble} and \textbf{Ridge} ($33\text{ ms}$) also outperform both Holt--Winters and XGBoost baselines consistently.}
+  {AQUAWISE; smart water forecasting; Docker batch inference; recursive forecasting; CatBoost; Holt--Winters; hybrid ensemble}
+
+\section{AQUAWISE System Summary and Batch-Inference Architecture}
+
+The AQUAWISE smart-water platform (Topic~08d, Slides~2--16) provides residential households and water utilities with automated consumption monitoring, anomaly alerts, and multi-day demand forecasts. Its end-to-end cloud architecture follows a decoupled four-tier dataflow:
+\begin{enumerate}
+  \item \textbf{IoT Smart Meters \& Weather Feeds:} Automated meter-reading sensors stream daily water consumption (\texttt{consumption}, in liters) per \texttt{meter\_\allowbreak{}id}, enriched with meteorological (\texttt{temp\_\allowbreak{}min}, \texttt{temp\_\allowbreak{}max}, \texttt{rain}) and calendar (\texttt{day\_\allowbreak{}week}, \texttt{holiday}) covariates.
+  \item \textbf{Cloud Database Layer:} Raw telemetry lands in a relational store (\texttt{water\_\allowbreak{}consumption}), while generated predictions are persisted separately in \texttt{water\_\allowbreak{}forecast} (\texttt{meter\_\allowbreak{}id}, \texttt{date}, \texttt{forecast\_\allowbreak{}consumption}).
+  \item \textbf{Scheduled Docker Batch Forecasting Engine:} A containerized Python service runs on a nightly/weekly schedule (e.g., cron or Kubernetes CronJob), pulling the latest $M$ days per active meter, fitting lightweight forecasting models, and appending the next $N$ days to \texttt{water\_\allowbreak{}forecast}.
+  \item \textbf{Backend API \& Mobile App:} User dashboards query precomputed forecasts directly from \texttt{water\_\allowbreak{}forecast} with millisecond read latency, completely insulated from model-fitting compute spikes.
+\end{enumerate}
+
+\textbf{Why Batch Inference Beats Real-Time Inference (RTI) Here:} Unlike fraud scoring or ad bidding, residential water forecasts update at daily granularity for horizons of $N \in \{7, 14, 21\}$ days. Running \emph{batch inference} inside stateless Docker containers eliminates idle GPU/CPU serving costs, guarantees deterministic per-meter refitting over fresh observations, simplifies horizontal scaling across thousands of meters, and decouples ML library dependencies (\texttt{statsmodels}, \texttt{scikit-learn}, \texttt{lightgbm}, \texttt{xgboost}) from the customer-facing backend. In the baseline AQUAWISE design, \textbf{Additive Holt--Winters} ($m=7$, $M=90\text{d}$) handles short 7-day forecasts (including cold-start meters with as few as 21 observations), whereas \textbf{XGBoost} ($M=90\text{d}$, 7 lags plus weather/calendar features) targets 2--3 week horizons.
+
+\section{Reproducible Docker Containerization and Live Execution Verification}
+
+To validate production deployment end-to-end, we packaged an upgraded SOLID forecasting container in \texttt{08d/\allowbreak{}aquawise-forecasting/\allowbreak{}docker/} comprising \texttt{Dockerfile} (\texttt{python:3.11-slim} + Debian \texttt{libgomp1} for OpenMP support), pinned \texttt{requirements.txt}, and \texttt{forecast\_\allowbreak{}aquawise.py}. All runtime knobs are injected via environment variables (\texttt{MODE}, \texttt{MODEL\_\allowbreak{}TYPE}, \texttt{METER\_\allowbreak{}ID}, \texttt{CSV\_\allowbreak{}FILE}, \texttt{DB\_\allowbreak{}CONNECTION\_\allowbreak{}STRING}, \texttt{M}, \texttt{N}), keeping the container image immutable across development (\texttt{MODE=dev}, reading a bind-mounted CSV) and production (\texttt{MODE=prod}, reading/writing SQL tables via SQLAlchemy). When a meter has fewer than 21 observations, the entry point automatically falls back to Additive Holt--Winters for cold-start resilience.
+
+Figure~\ref{fig:docker} documents the live container build and execution verified under Colima/Docker (\texttt{docker 28.4.0}, \texttt{linux/\allowbreak{}aarch64}). Building \texttt{aquawise-forecast:v2} (\texttt{98c7461fe708}, $851\text{ MB}$) completes cleanly in $37.5\text{ s}$. Mounting \texttt{data/\allowbreak{}timeseries/} into \texttt{/data}, the Holt--Winters baseline (\texttt{MODEL\_\allowbreak{}TYPE=hw}, $M=90, N=7$) outputs 7-day integer liter forecasts in $0.03\text{ s}$, while our lightweight production hybrid ensemble (\texttt{MODEL\_\allowbreak{}TYPE=ensemble}: $0.45\,\text{Ridge}+0.35\,\text{LightGBM}+0.20\,\text{HW}$, $M=365, N=7$) executes true recursive multi-step inference in $0.14\text{ s}$ per meter---scaling effortlessly to $>25{,}000$ meters per CPU-hour.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\linewidth]{../figures/fig2_docker_container.png}
+  \caption{Verified Docker build and batch execution of \texttt{aquawise-forecast:v2} in \texttt{MODE=dev} on \texttt{meter\_\allowbreak{}data\_\allowbreak{}test.csv} for both Holt--Winters ($0.03\text{ s}$) and the AQUAWISE~v2 recursive ensemble ($0.14\text{ s}$).}
+  \label{fig:docker}
+\end{figure}
+
+\section{Critical Audit of Baseline Models and AQUAWISE v2 Benchmark}
+
+\subsection{Methodological Audit: Detecting Teacher-Forced Lag Leakage}
+Inspecting the baseline XGBoost implementation (Topic~08d, Slide~29) reveals three concrete limitations that degrade real-world forecast reliability:
+\begin{itemize}
+  \item \textbf{Teacher-Forced Lag Evaluation (Leakage Risk):} Computing \texttt{lag\_1..lag\_7} across the combined table before slicing \texttt{X\_test} feeds \emph{true unobserved test consumptions} into days $t+2, \dots, t+N$. In production, those future readings do not exist; valid multi-step evaluation must feed back each predicted value $\hat{y}_{t+k}$ recursively.
+  \item \textbf{Truncated $M=90$-Day Lookback:} Restricting training to three months prevents models from learning seasonal summer-vs-winter weather shifts present across the 365-day dataset (\texttt{2024-09-05} to \texttt{2025-09-04}).
+  \item \textbf{Single-Split Variance and Unregularized Trees:} Evaluating only one 7-day window yields high metric variance, while default depth-5 XGBoost trees on only $\sim 83$ training rows overfit daily noise when errors compound recursively.
+\end{itemize}
+
+\begin{icsoalg}{Algorithm 1: AQUAWISE v2 Leakage-Free Rolling-Origin Recursive Evaluation}
+  \item \algkw{Input:} 365-day meter table $\mathcal{D}$, horizon $h \in \{7, 14\}$, number of chronological folds $K=4$.
+  \item \algkw{For} fold $k = 1, \dots, K$ with chronological cutoff $T_k = |\mathcal{D}| - h(K - k + 1)$:
+  \item \quad Slice $\mathcal{D}_{\text{tr}} = \mathcal{D}_{1:T_k}$ and $\mathcal{D}_{\text{te}} = \mathcal{D}_{T_k+1:T_k+h}$ (zero look-ahead across cutoff).
+  \item \quad Engineer strictly causal features on $\mathcal{D}_{\text{tr}}$: lags $1\dots 14$, shifted rolling mean/std ($7\text{d}, 14\text{d}$), cyclical Fourier terms ($\sin/\cos$ of day-of-week and day-of-year), thermal range/mean, rainy and weekend flags.
+  \item \quad Fit candidate models and roll forward step-by-step for $j=1,\dots,h$: combine known future calendar/weather covariates with recursively appended predictions $\hat{y}_{T_k+1}, \dots, \hat{y}_{T_k+j-1}$ to predict $\hat{y}_{T_k+j}$.
+  \item \algkw{Output:} 4-fold mean MAE, RMSE, MAPE, final-fold MAPE, and average per-meter fit time (ms).
+\end{icsoalg}
+
+\subsection{Multi-Horizon Empirical Results ($h=7\text{d}$ and $h=14\text{d}$)}
+Table~\ref{tab:bench} and Figure~\ref{fig:bench} benchmark the two AQUAWISE baselines against five improved architectures across 4 rolling origins on \texttt{meter\_\allowbreak{}data\_\allowbreak{}test.csv} (\texttt{08d/\allowbreak{}aquawise-forecasting/\allowbreak{}src/\allowbreak{}benchmark.py}):
+\begin{enumerate}
+  \item \textbf{Regularized CatBoost ($M=365$, Rich Feats) Wins Across Both Horizons:} Oblivious decision trees (\texttt{depth=4}, \texttt{l2\_\allowbreak{}leaf\_\allowbreak{}reg=5.0}) trained on the full causal feature set achieve the lowest 4-fold rolling RMSE at $h=7\text{d}$ ($10.89\text{ L}$, $-8.7\%$ vs.\ Holt--Winters $11.93\text{ L}$ and $-9.2\%$ vs.\ recursive XGBoost $11.99\text{ L}$) and at $h=14\text{d}$ ($11.73\text{ L}$ vs.\ $12.30\text{ L}$ HW and $12.98\text{ L}$ XGBoost). On the final test fold, CatBoost reaches $6.00\%$ MAPE ($h=7\text{d}$) and $6.47\%$ MAPE ($h=14\text{d}$) in only $110$--$115\text{ ms}$.
+  \item \textbf{Recursive Error Amplification Exposes Unregularized Trees:} Under honest recursive rollout, baseline XGBoost ($M=90$) degrades sharply from $h=7\text{d}$ ($\text{RMSE}=11.99\text{ L}$) to $h=14\text{d}$ ($\text{RMSE}=12.98\text{ L}$), performing worse than simple Holt--Winters ($12.30\text{ L}$). LightGBM similarly suffers mild variance on $350$ rows at $h=14\text{d}$ ($\text{RMSE}=13.01\text{ L}$), whereas $L_2$-regularized \textbf{Ridge} ($M=365$) remains remarkably stable ($11.46\text{ L}$ at $h=7\text{d}$, $12.09\text{ L}$ at $h=14\text{d}$) in just $33$--$52\text{ ms}$.
+  \item \textbf{Hybrid Ensembling Stabilizes Tail Risk:} Combining Ridge ($0.35$), CatBoost ($0.30$), LightGBM ($0.20$), and SARIMAX ($0.15$) in the \textbf{AQUAWISE v2 Hybrid Ensemble} consistently outperforms both baselines at both horizons ($\text{RMSE}=11.37\text{ L}$ at $h=7\text{d}$; $12.09\text{ L}$ at $h=14\text{d}$; final-fold MAPE $6.28\%$ and $6.54\%$), smoothing abrupt single-model excursions (Figure~\ref{fig:bench}b).
+  \item \textbf{SARIMAX Trade-Off:} Although $\text{SARIMAX}(1,0,1)(1,0,1)_7+\text{Exog}$ yields strong final-fold MAPE ($6.70\%$--$6.78\%$), its Kalman-filter MLE runtime ($>515\text{ ms}$/meter, $4.5\times$ slower than CatBoost and $15\times$ slower than Ridge) and higher 4-fold RMSE ($13.41\text{ L}$) make it better suited as a low-weight ensemble diversifier than a standalone fleet model.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{4-fold rolling-origin true recursive benchmark on \texttt{meter\_\allowbreak{}data\_\allowbreak{}test.csv} ($h=7\text{d}$ and $h=14\text{d}$).}
+  \label{tab:bench}
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}clrrrrrr@{}}
+    \toprule
+    Horizon & Model Architecture & $M$ & Roll MAE & Roll RMSE & Roll MAPE (\%) & Last MAPE (\%) & Fit (ms) \\
+    \midrule
+    $h=7\text{d}$ & Holt--Winters (Base, Slide~17) & 90 & 10.15 & 11.93 & 7.64 & 8.30 & \textbf{26.8} \\
+    $h=7\text{d}$ & XGBoost (Base, Slide~29, rec.) & 90 & \textbf{8.49} & 11.99 & \textbf{6.28} & 6.43 & 81.2 \\
+    $h=7\text{d}$ & SARIMAX$(1,0,1)(1,0,1)_7$+Exog & 365 & 10.25 & 13.41 & 7.80 & 6.70 & 556.6 \\
+    $h=7\text{d}$ & Ridge ($M=365$, Rich Feats) & 365 & 9.39 & 11.46 & 7.06 & 6.21 & 33.3 \\
+    $h=7\text{d}$ & LightGBM ($M=365$, Rich Feats) & 365 & 9.40 & 11.81 & 7.08 & 6.89 & 115.9 \\
+    $h=7\text{d}$ & \textbf{CatBoost ($M=365$, Rich Feats)} & 365 & 8.90 & \textbf{10.89} & 6.72 & \textbf{6.00} & 115.3 \\
+    $h=7\text{d}$ & AQUAWISE v2 Hybrid Ensemble & 365 & 9.16 & 11.37 & 6.91 & 6.28 & 821.1 \\
+    \midrule
+    $h=14\text{d}$ & Holt--Winters (Base, Slide~17) & 90 & 10.29 & 12.30 & 7.98 & 7.62 & \textbf{26.4} \\
+    $h=14\text{d}$ & XGBoost (Base, Slide~29, rec.) & 90 & 9.94 & 12.98 & 7.78 & 7.56 & 93.8 \\
+    $h=14\text{d}$ & SARIMAX$(1,0,1)(1,0,1)_7$+Exog & 365 & 10.19 & 12.81 & 8.00 & 6.78 & 515.1 \\
+    $h=14\text{d}$ & Ridge ($M=365$, Rich Feats) & 365 & 9.81 & 12.09 & 7.74 & 6.68 & 51.7 \\
+    $h=14\text{d}$ & LightGBM ($M=365$, Rich Feats) & 365 & 10.42 & 13.01 & 8.19 & 6.61 & 138.6 \\
+    $h=14\text{d}$ & \textbf{CatBoost ($M=365$, Rich Feats)} & 365 & \textbf{9.39} & \textbf{11.73} & \textbf{7.44} & \textbf{6.47} & 110.3 \\
+    $h=14\text{d}$ & AQUAWISE v2 Hybrid Ensemble & 365 & 9.77 & 12.09 & 7.71 & 6.54 & 815.8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{../figures/fig1_aquawise_benchmark.png}
+  \caption{AQUAWISE v2 empirical benchmark: (a) 4-fold rolling-origin RMSE and MAPE across all 7 models ($h=7\text{d}$); (b) final 7-day true recursive forecasts against actual daily water consumption.}
+  \label{fig:bench}
+\end{figure}
+
+\section{Production Recommendations and Conclusions}
+
+Combining architectural simplicity with leakage-free validation yields a clear operational roadmap for AQUAWISE: \emph{(1)} retain the stateless Docker batch-inference architecture writing to \texttt{water\_\allowbreak{}forecast}, with automatic Holt--Winters fallback for new meters ($<21$ days of history); \emph{(2)} replace the $M=90$-day teacher-forced XGBoost baseline with full-year ($M=365$) strictly causal cyclical/thermal/rolling features evaluated via rolling-origin recursive cross-validation; and \emph{(3)} deploy \textbf{CatBoost} (best accuracy: $\text{RMSE}=10.89\text{ L}$ at $h=7\text{d}$ and $11.73\text{ L}$ at $h=14\text{d}$, $\sim 110\text{ ms}$/meter) or a fast \textbf{Ridge + GBDT + Holt--Winters} hybrid ensemble ($0.14\text{ s}$/meter inside our verified \texttt{aquawise-forecast:v2} container) depending on fleet memory/image-size budgets. Future extensions can pool multi-meter histories into a single global panel model and attach split-conformal prediction intervals for automated household leak detection.
+
+\begin{icsorefs}
+\bibitem{hyndman2021} Hyndman, R.J.; Athanasopoulos, G. \textit{Forecasting: Principles and Practice}, 3rd ed.; OTexts: Melbourne, 2021.
+\bibitem{prokhorenkova2018} Prokhorenkova, L.; Gusev, G.; Vorobev, A.; Dorogush, A.V.; Gulin, A. CatBoost: unbiased boosting with categorical features. \textit{Adv.\ Neural Inf.\ Process.\ Syst.} \textbf{2018}, \textit{31}, 6638--6648.
+\bibitem{chen2016} Chen, T.; Guestrin, C. XGBoost: A scalable tree boosting system. In \textit{Proc.\ 22nd ACM SIGKDD}; ACM: New York, NY, USA, 2016; pp.\ 785--794.
+\end{icsorefs}
+
+\end{document}

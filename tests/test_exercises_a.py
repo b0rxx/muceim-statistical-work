@@ -171,3 +171,132 @@ def test_topic_03d_dynamic_pricing_pwl_milp(tmp_path: Path) -> None:
     assert metrics["xgb_r2"] > metrics["linear_r2"]
     assert len(rows) == 8  # 2 horizons x (QP + PSO + 2 PWL-MILP grids)
     assert (tmp_path / "fig1_pricing_pwl_comparison.png").exists()
+
+
+def test_topic_08a_ts_preprocessing(tmp_path: Path) -> None:
+    import numpy as np
+    import pandas as pd
+
+    root = Path(__file__).resolve().parents[1]
+    mod = _load_module(root / "08a" / "ts-preprocessing" / "src" / "preprocessing.py", "prep_08a")
+
+    rng = np.random.default_rng(42)
+    dates = pd.date_range("2014-01-02", "2015-12-31", freq="B")
+    # Drop a few days to simulate market holidays
+    trading_dates = dates.delete([10, 50, 120, 200])
+    n = len(trading_dates)
+    g_df = pd.DataFrame({"Date": trading_dates.strftime("%Y-%m-%d"), "Close": 500.0 + np.cumsum(rng.normal(0.3, 3.0, n))})
+    ma_df = pd.DataFrame(
+        {
+            "date": trading_dates.strftime("%Y-%m-%d"),
+            "AAPL": 80.0 + np.cumsum(rng.normal(0.05, 0.8, n)),
+            "MSFT": 40.0 + np.cumsum(rng.normal(0.04, 0.4, n)),
+        }
+    )
+    sp_df = pd.DataFrame({"date": trading_dates.strftime("%Y-%m-%d"), "SP500": 1800.0 + np.cumsum(rng.normal(0.4, 8.0, n))})
+
+    rows, meta = mod.run_ts_preprocessing_pipeline(g_df, ma_df, sp_df, tmp_path)
+    assert len(rows) == 4
+    assert meta["market_holidays_filled"] == 4
+    assert (tmp_path / "fig1_normalized_growth_volatility.png").exists()
+    assert (tmp_path / "fig2_resampling_frequency.png").exists()
+
+
+def test_topic_08b_tsa_exp_smoothing(tmp_path: Path) -> None:
+    import numpy as np
+    import pandas as pd
+
+    root = Path(__file__).resolve().parents[1]
+    mod = _load_module(root / "08b" / "tsa-exp-smoothing" / "src" / "smoothing.py", "smooth_08b")
+
+    rng = np.random.default_rng(42)
+    months = pd.date_range("1950-01-01", periods=72, freq="MS")
+    t = np.arange(72, dtype=float)
+    seasonal = 1.0 + 0.25 * np.sin(2.0 * np.pi * t / 12.0)
+    air_df = pd.DataFrame({"date": months, "value": (120.0 + 2.5 * t) * seasonal + rng.normal(0.0, 2.0, 72)})
+    river_df = pd.DataFrame({"Temp": 18.0 + np.sin(np.linspace(0, 8, 60)) + rng.normal(0.0, 0.3, 60)})
+
+    act14, act15 = mod.run_tsa_101_and_smoothing(air_df, river_df, tmp_path, horizon=12)
+    assert len(act14) == 5 and len(act15) == 8
+    hw_mul = next(r for r in act15 if r["method"] == "Holt-Winters Multiplicative")
+    ses_mle = next(r for r in act15 if r["method"] == "SES (MLE optimal)")
+    assert float(hw_mul["MAPE"]) < float(ses_mle["MAPE"])
+    assert (tmp_path / "fig1_classical_decomposition.png").exists()
+    assert (tmp_path / "fig2_exp_smoothing_forecasts.png").exists()
+
+
+def test_topic_08c_tsa_arima_sarimax(tmp_path: Path) -> None:
+    import numpy as np
+    import pandas as pd
+
+    from shared.algorithms.timeseries.diagnostics import compute_ts_accuracy, run_adf_test
+
+    root = Path(__file__).resolve().parents[1]
+    mod = _load_module(root / "08c" / "tsa-arima-sarimax" / "src" / "arima_pipeline.py", "arima_08c")
+
+    rng = np.random.default_rng(42)
+    wn = pd.Series(rng.normal(0.0, 1.0, 120))
+    adf = run_adf_test(wn, name="white_noise")
+    assert adf.is_stationary_5pct is True
+    acc = compute_ts_accuracy(np.array([100.0, 200.0]), np.array([110.0, 190.0]))
+    assert acc["MAD"] == 10.0 and acc["RMSE"] == 10.0
+
+    months = pd.date_range("1950-01-01", periods=72, freq="MS")
+    t = np.arange(72, dtype=float)
+    air_df = pd.DataFrame({"date": months, "value": (120.0 + 2.2 * t) * (1.0 + 0.2 * np.sin(2.0 * np.pi * t / 12.0))})
+
+    days = pd.date_range("2025-01-01", periods=120, freq="D")
+    tmax = 20.0 + 5.0 * np.sin(2.0 * np.pi * np.arange(120) / 365.0) + rng.normal(0.0, 1.0, 120)
+    rain = (rng.random(120) < 0.2).astype(float) * 4.0
+    hol = (rng.random(120) < 0.05).astype(float)
+    cons = 120.0 + 0.8 * tmax - 1.5 * rain + 5.0 * np.sin(2.0 * np.pi * np.arange(120) / 7.0) + rng.normal(0.0, 3.0, 120)
+    meter_df = pd.DataFrame({"date": days, "consumption": cons, "temp_max": tmax, "rain": rain, "holiday": hol})
+
+    adf_res, sarima_cands, bench = mod.run_arima_sarimax_study(
+        air_df, meter_df, tmp_path, air_horizon=12, meter_horizon=7
+    )
+    assert len(adf_res) == 5
+    assert len(sarima_cands) >= 1
+    assert len(bench) == 6
+    assert (tmp_path / "fig1_stationarity_acf_pacf.png").exists()
+    assert (tmp_path / "fig2_arima_sarimax_forecasts.png").exists()
+
+
+def test_topic_08d_aquawise_benchmark(tmp_path: Path) -> None:
+    import numpy as np
+    import pandas as pd
+
+    root = Path(__file__).resolve().parents[1]
+    mod = _load_module(root / "08d" / "aquawise-forecasting" / "src" / "benchmark.py", "aqua_08d")
+
+    rng = np.random.default_rng(42)
+    n = 160
+    days = pd.date_range("2025-01-01", periods=n, freq="D")
+    dow = (days.dayofweek + 1).to_numpy(dtype=float)
+    tmin = 12.0 + 4.0 * np.sin(2.0 * np.pi * np.arange(n) / 180.0) + rng.normal(0.0, 1.0, n)
+    tmax = tmin + 8.0 + rng.normal(0.0, 1.0, n)
+    rain = (rng.random(n) < 0.15).astype(float) * 3.0
+    hol = (rng.random(n) < 0.04).astype(float)
+    cons = 125.0 + 0.6 * tmax + 6.0 * (dow >= 6) - 1.2 * rain + rng.normal(0.0, 4.0, n)
+    meter_df = pd.DataFrame(
+        {
+            "date": days,
+            "consumption": cons,
+            "temp_min": tmin,
+            "temp_max": tmax,
+            "rain": rain,
+            "day_week": dow,
+            "holiday": hol,
+        }
+    )
+
+    fdf, cols = mod.build_causal_features(meter_df, max_lag=14)
+    assert len(cols) == 30 and len(fdf) == n
+
+    rows = mod.run_aquawise_benchmark(meter_df, tmp_path, seed=42, fast_mode=True)
+    assert len(rows) == 7
+    assert all(r.mean_rmse > 0.0 for r in rows)
+    assert (tmp_path / "fig1_aquawise_benchmark.png").exists()
+
+    ev = mod.render_terminal_evidence(["$ docker run aquawise-forecast:v2", "ok"], tmp_path / "term.png", "Test")
+    assert ev.exists()

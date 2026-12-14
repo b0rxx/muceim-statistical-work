@@ -1,0 +1,11 @@
+{
+  "timestamp_demo": "2015-06-15",
+  "period_demo": "2015-06",
+  "calendar_grid_days": 1042,
+  "overlap_start": "2014-01-02",
+  "overlap_end": "2016-12-30",
+  "n_aligned_bdays": 782,
+  "market_holidays_filled": 26,
+  "upsample_ffill_mae": 40.61611111111112,
+  "upsample_interp_mae": 21.419232806444768
+}

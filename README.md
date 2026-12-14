@@ -11,7 +11,7 @@
     <img src="https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=flat-square&logo=scikitlearn&logoColor=white" alt="scikit-learn" />
     <img src="https://img.shields.io/badge/XGBoost%20%7C%20LGBM%20%7C%20CatBoost-ready-2e7d32?style=flat-square" alt="Boosting stack" />
     <img src="https://img.shields.io/badge/LaTeX-Tectonic-008080?style=flat-square&logo=latex&logoColor=white" alt="LaTeX Tectonic" />
-    <img src="https://img.shields.io/badge/pytest-10%2F10_passing-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" />
+    <img src="https://img.shields.io/badge/pytest-14%2F14_passing-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" />
     <img src="https://img.shields.io/badge/Ruff-0_errors-242424?style=flat-square&logo=ruff&logoColor=white" alt="Ruff" />
   </p>
 
@@ -36,7 +36,7 @@
 
 ## Resumen de estado
 
-- **Compañero A (`@b0rxx`, Persona 1)** — **12/18 actividades (`DONE`: Bloques `A1` y `A2` completos — `01`–`03d`)** (61 pts — solo falta Bloque `A3`: Series Temporales `08a`–`08d`).
+- **Compañero A (`@b0rxx`, Persona 1)** — **18/18 actividades (`DONE`: Bloques `A1`, `A2` y `A3` 100 % completos — 61/61 pts, 10 informes PDF de 3 págs.)**.
 - **Compañero B (Persona 2)** — **0/15 actividades** (`PENDING`; 64 pts — Clustering `04`–`6b` + Reducción de Dimensionalidad `07`–`07b`).
 - **Auditoría Drive + OCR** — **33/33 actividades verificadas** sobre las 22 presentaciones `.pptx` (755 diapositivas, 407 enriquecidas con Apple Vision OCR).
 
@@ -58,10 +58,10 @@
 
 ### Bloque A3 — Series Temporales (`08a`, `08b`, `08c`, `08d`)
 
-- [ ] **`PENDING` · Act. 13 (`08a`, Opcional) — Preprocessing TS Data with Python** · `08a/ts-preprocessing/` — Fechas pandas, `shift`, tasas de crecimiento, `asfreq`/`resample` + comparativa GenAI.
-- [ ] **`PENDING` · Acts. 14–15 (`08b`, Opcionales) — TSA 101 & Exponential Smoothing** · `08b/tsa-exp-smoothing/` — Descomposición clásica, medias móviles, MAD/MSD/MAPE, SES, Holt y Holt-Winters.
-- [ ] **`PENDING` · Acts. 16–17 (`08c`, Opcionales) — ARIMA & SARIMAX Models** · `08c/tsa-arima-sarimax/` — ACF/PACF, ADF, Box-Jenkins, selección `auto_arima`, SARIMA, SARIMAX + vídeo.
-- [ ] **`PENDING` · Act. 18 (`08d`) — Project: AQUAWISE Forecasting Models** · `08d/aquawise-forecasting/` — Resumen AQUAWISE, contenedor Docker propio + mejora de modelos base sobre `meter_data_test.csv`.
+- [x] **`DONE` · Act. 13 (`08a`, Opcional) — Preprocessing TS Data with Python** · [`08a/ts-preprocessing/`](08a/ts-preprocessing/) · [`paper.pdf`](08a/ts-preprocessing/report/paper.pdf) — Alineado B-day (`2014–2016`, `782` días, `26` festivos `ffill`), base 100 (`MSFT +67.22%`, `SP500` vol. `13.19%`), upsampling interpolado vs. `ffill` (`-47.3%` MAE) + comparativa razonada de GenAI.
+- [x] **`DONE` · Acts. 14–15 (`08b`, Opcionales) — TSA 101 & Exponential Smoothing** · [`08b/tsa-exp-smoothing/`](08b/tsa-exp-smoothing/) · [`paper.pdf`](08b/tsa-exp-smoothing/report/paper.pdf) — Descomposición aditiva vs. multiplicativa, `WMA(4)` (`MAPE=3.09%` en `Riverc.csv`), y progresión SES (`16.4%–24.2%`) → Holt (`18.4%`) → **Holt-Winters Multiplicativo** (`MAPE=6.39%`, `RMSE=32.49` en `AirPassengers`, $h=24\text{m}$).
+- [x] **`DONE` · Acts. 16–17 (`08c`, Opcionales) — ARIMA & SARIMAX Models** · [`08c/tsa-arima-sarimax/`](08c/tsa-arima-sarimax/) · [`paper.pdf`](08c/tsa-arima-sarimax/report/paper.pdf) — Progresión ADF ($\Delta\Delta_{12}\ln y_t$, $p=0.0002$), Auto-SARIMA$(1,1,0)(0,1,1)_{12}$ (`-57.5%` RMSE vs. ARIMA), ARIMAX/SARIMAX con exógenas de clima/festivos (`MAPE=6.64%`) + resumen verbatim del vídeo `9Kc5vuC48ME`.
+- [x] **`DONE` · Act. 18 (`08d`) — Project: AQUAWISE Forecasting Models** · [`08d/aquawise-forecasting/`](08d/aquawise-forecasting/) · [`paper.pdf`](08d/aquawise-forecasting/report/paper.pdf) — Arquitectura batch vs. RTI, contenedor Docker propio (`aquawise-forecast:v2`, verificado con Colima: `hw` `0.03 s`, `ensemble` `0.14 s`), auditoría de fuga *teacher-forced* y benchmark 4-fold walk-forward recursivo (`CatBoost m=365` mejor RMSE `10.89 L` / `11.73 L`, `Last-7d MAPE=6.00%`).
 
 ## Checklist de tareas — Compañero B (Persona 2)
 

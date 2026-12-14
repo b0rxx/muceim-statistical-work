@@ -1,0 +1,119 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Topic 08b (Optional Acts.\ 14--15, pp.\ 23, 42) --- Block A3}
+  {Optional Activities: Classical Time Series Decomposition, Moving Averages, Accuracy Metrics, and Exponential Smoothing (SES, Holt, Holt--Winters)}
+  {08b/tsa-exp-smoothing/}
+  {Classical time series analysis decomposes temporal observations into trend, seasonal, and irregular components and builds interpretable forecasts via moving averages and exponential smoothing. Addressing Optional Activities~14 (Slide~23) and~15 (Slide~42) of Topic~08b (\texttt{08b/\allowbreak{}tsa-exp-smoothing/}), we evaluate every method numerically on real course datasets (\texttt{Riverc.csv} and \texttt{AirPassengers.csv}) using strict chronological splits and the lecture accuracy metrics (MAD, MSD, RMSE, MAPE). In Activity~14, weighted moving averages ($\text{WMA}_4$, $\text{MAD}=1.26$, $\text{MAPE}=3.09\%$) outperform unweighted $\text{SMA}_3$ ($3.12\%$) and $\text{SMA}_6$ ($5.09\%$) on stationary river temperature data, while classical decomposition on \texttt{AirPassengers} proves visually and quantitatively that seasonal amplitude scales with level (heteroscedastic additive residuals vs.\ variance-stabilized multiplicative residuals). In Activity~15, forecasting the last $24$ months of \texttt{AirPassengers} highlights the exact progression across smoothing families: Simple Exponential Smoothing ($\text{MAPE}=16.43\%$--$24.24\%$) and Holt's double smoothing ($18.41\%$) miss seasonal peaks, whereas triple exponential smoothing slashes errors dramatically---with Multiplicative Holt--Winters ($\alpha=0.36, \gamma=0.00, \delta=0.64$) achieving $\text{MAD}=28.98$, $\text{RMSE}=32.49$, and $\text{MAPE}=6.39\%$ ($-73\%$ relative MAPE reduction vs.\ MLE SES).}
+  {time series decomposition; moving average; MAD; MSD; MAPE; exponential smoothing; Holt--Winters}
+
+\section{Optional Activity 14 (Slide 23): Components, Moving Averages, Trend, and Accuracy}
+
+Classical time series analysis models an observation $y_t$ via either an \emph{additive} ($y_t = T_t + S_t + I_t$, constant seasonal amplitude) or \emph{multiplicative} ($y_t = T_t \cdot S_t \cdot I_t$, amplitude proportional to level) structure, evaluating forecast accuracy with:
+\begin{equation}
+  \text{MAD} = \frac{1}{h}\sum_{t=1}^{h} |e_t|, \qquad
+  \text{MSD} = \frac{1}{h}\sum_{t=1}^{h} e_t^2, \qquad
+  \text{MAPE} = \frac{100}{h}\sum_{t=1}^{h} \left|\frac{e_t}{y_t}\right|,
+  \quad e_t = y_t - \hat{y}_t.
+\end{equation}
+
+On the hourly river-water dataset \texttt{Riverc.csv} ($n=95$ observations of \texttt{Temp}, exhibiting local level fluctuations without strong trend), 1-step-ahead forecasting confirms that placing heavier weights on recent observations via a 4-period Weighted Moving Average ($\mathbf{w}=[0.1,0.2,0.3,0.4]$) attains the lowest error ($\text{MAD}=1.26$, $\text{MSD}=2.23$, $\text{MAPE}=3.09\%$), outperforming $\text{SMA}(k=3)$ ($3.12\%$) and overly sluggish $\text{SMA}(k=6)$ ($\text{MAPE}=5.09\%$, Table~\ref{tab:act14}). On \texttt{AirPassengers.csv} ($120$-month train, $24$-month chronological test), pure trend regressions capture overall growth ($\text{MAPE}=11.22\%$ linear, $12.29\%$ quadratic) but miss annual summer peaks completely. Figure~\ref{fig:decomp} compares additive vs.\ multiplicative classical decomposition: additive residuals fan out strongly over time (heteroscedasticity), whereas multiplicative residuals remain stationary around $1.0$, formally validating a multiplicative seasonal model.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Optional Activity~14: Moving average (1-step \texttt{Riverc}) and pure trend ($h=24$ \texttt{AirPassengers}) accuracy.}
+  \label{tab:act14}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.88}
+  \begin{tabular}{@{}llrrrrl@{}}
+    \toprule
+    Dataset & Method & MAD & MSD & RMSE & MAPE (\%) & Interpretation \\
+    \midrule
+    \texttt{Riverc.csv} & SMA ($k=3$) & 1.27 & 2.29 & 1.51 & 3.12 & Responsive local smoother \\
+    \texttt{Riverc.csv} & SMA ($k=6$) & 2.07 & 5.68 & 2.38 & 5.09 & Over-smoothed lag bias \\
+    \texttt{Riverc.csv} & \textbf{WMA ($k=4$)} & \textbf{1.26} & \textbf{2.23} & \textbf{1.49} & \textbf{3.09} & Best recency weighting \\
+    \midrule
+    \texttt{AirPassengers} & Linear Trend ($h=24$) & 54.94 & 5593.2 & 74.79 & 11.22 & Captures slope, misses seasons \\
+    \texttt{AirPassengers} & Quadratic Trend ($h=24$) & 56.34 & 4778.7 & 69.13 & 12.29 & Lower MSD, slight overshoot \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\linewidth]{../figures/fig1_classical_decomposition.png}
+  \caption{Optional Activity~14: additive vs.\ multiplicative classical decomposition on \texttt{AirPassengers} training data (1949--1958).}
+  \label{fig:decomp}
+\end{figure}
+
+\section{Optional Activity 15 (Slide 42): Exponential Smoothing Progression}
+
+Exponential smoothing updates latent level ($\ell_t$), trend ($b_t$), and seasonal ($s_t$) states recursively via smoothing constants $\alpha, \gamma, \delta \in [0, 1]$~\cite{hyndman2021}. For Multiplicative Holt--Winters with period $m=12$, the state-space update and $h$-step-ahead forecast equations are:
+\begin{align}
+  \ell_t &= \alpha \frac{y_t}{s_{t-m}} + (1-\alpha)(\ell_{t-1} + b_{t-1}), &
+  b_t    &= \gamma(\ell_t - \ell_{t-1}) + (1-\gamma)b_{t-1}, \\
+  s_t    &= \delta \frac{y_t}{\ell_t} + (1-\delta)s_{t-m}, &
+  \hat{y}_{t+h|t} &= (\ell_t + h\, b_t)\, s_{t+h-m}.
+\end{align}
+
+\begin{icsoalg}{Algorithm 1: Multiplicative Holt--Winters State Estimation and Multi-Step Forecasting}
+  \item \algkw{Input:} Training series $\{y_1, \dots, y_T\}$, seasonal period $m=12$, forecast horizon $h=24$.
+  \item \algkw{Initialize:} First-cycle level $\ell_m = \frac{1}{m}\sum_{t=1}^{m} y_t$, initial slope $b_m = \frac{1}{m^2}\sum_{t=1}^{m}(y_{m+t}-y_t)$, and seasonal ratios $s_t = y_t / \ell_m$ ($t=1,\dots,m$).
+  \item \algkw{Optimize:} Find $(\alpha^*, \gamma^*, \delta^*) \in [0,1]^3$ minimizing in-sample SSE $\sum_{t=m+1}^T (y_t - \hat{y}_{t|t-1})^2$ via L-BFGS-B.
+  \item \algkw{For} $t = m+1, \dots, T$: update $(\ell_t, b_t, s_t)$ recursively using Eqs.~(2)--(3).
+  \item \algkw{Forecast:} For $k = 1, \dots, h$, output $\hat{y}_{T+k|T} = (\ell_T + k\, b_T)\, s_{T + ((k-1) \bmod m) + 1 - m}$.
+\end{icsoalg}
+
+Table~\ref{tab:act15} and Figure~\ref{fig:smooth} quantify all eight exponential smoothing configurations over the exact 24-month test horizon (1959--1960):
+\begin{itemize}
+  \item \textbf{Simple Exponential Smoothing (SES):} Produces flat forecasts equal to the last smoothed level. Because December is an annual trough, high $\alpha$ ($0.80$ or MLE $1.00$) anchors the forecast near the December dip ($\text{MAPE}=23.58\%$--$24.24\%$), whereas heavy smoothing ($\alpha=0.20$) stays closer to the annual mean ($\text{MAPE}=16.43\%$). This demonstrates why optimizing 1-step in-sample SSE under SES can paradoxically worsen multi-step seasonal accuracy.
+  \item \textbf{Holt's Double Smoothing:} Adds linear trend extrapolation, cutting MAPE to $18.41\%$ ($\text{MAD}=91.62$), though damped trend slightly under-predicts sustained post-war aviation growth ($20.17\%$). Without seasonal factors, both Holt variants still average across peaks and troughs.
+  \item \textbf{Holt--Winters Triple Smoothing:} Incorporating $m=12$ seasonal indices slashes forecast error by nearly $3\times$: Additive HW achieves $\text{RMSE}=35.76$ ($\text{MAPE}=6.64\%$), while \textbf{Multiplicative Holt--Winters} ($\alpha=0.36, \gamma=0.00, \delta=0.64$) achieves the best accuracy across every metric ($\text{MAD}=28.98$, $\text{RMSE}=32.49$, $\text{MAPE}=6.39\%$), tracking both expanding 1959--1960 summer peaks and winter troughs closely. Notably, the MLE trend smoothing parameter converges to $\gamma=0.00$, indicating a steady secular growth rate over 1949--1958, whereas $\delta=0.64$ actively adapts seasonal factors to evolving summer travel intensity. Adding trend damping ($\phi < 1$) degrades multiplicative accuracy ($\text{MAPE}=8.01\%$) because post-war demand does not decelerate within the 1959--1960 test window.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Optional Activity~15: 24-month hold-out exponential smoothing benchmark on \texttt{AirPassengers.csv}.}
+  \label{tab:act15}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.92}
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    Smoothing Model & $\alpha$ & $\gamma$ & $\delta$ & MAD & MSD & RMSE & MAPE (\%) \\
+    \midrule
+    SES ($\alpha=0.20$, fixed) & 0.20 & --- & --- & 82.41 & 11,561.3 & 107.52 & 16.43 \\
+    SES ($\alpha=0.80$, fixed) & 0.80 & --- & --- & 118.18 & 19,540.3 & 139.79 & 24.24 \\
+    SES (MLE optimal) & 1.00 & --- & --- & 115.25 & 18,860.4 & 137.33 & 23.58 \\
+    Holt Linear Trend & 1.00 & 0.00 & --- & 91.62 & 13,386.6 & 115.70 & 18.41 \\
+    Holt Damped Trend & 1.00 & 0.00 & --- & 99.67 & 15,092.9 & 122.85 & 20.17 \\
+    Holt--Winters Additive & 0.24 & 0.00 & 0.76 & 31.08 & 1,278.9 & 35.76 & 6.64 \\
+    \textbf{Holt--Winters Multiplicative} & \textbf{0.36} & \textbf{0.00} & \textbf{0.64} & \textbf{28.98} & \textbf{1,055.6} & \textbf{32.49} & \textbf{6.39} \\
+    Holt--Winters Mul + Damped & 0.37 & 0.03 & 0.63 & 36.52 & 1,680.7 & 41.00 & 8.01 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{../figures/fig2_exp_smoothing_forecasts.png}
+  \caption{Optional Activity~15: 24-month test forecasts progressing from SES and Holt to Additive and Multiplicative Holt--Winters.}
+  \label{fig:smooth}
+\end{figure}
+
+\section{Diagnostic Guidelines and Conclusions}
+
+Practitioners selecting among classical smoothers should follow a two-step diagnostic rule derived directly from Activities~14 and~15: \emph{(i)} inspect moving-average lag error and classical decomposition residuals to determine whether variance scales with level; and \emph{(ii)} match state-space complexity strictly to the detected components. On locally stationary hourly river temperatures (\texttt{Riverc.csv}), a lightweight 4-period Weighted Moving Average ($\text{MAPE}=3.09\%$) already suffices without trend or seasonal states. Conversely, on trending heteroscedastic demand (\texttt{AirPassengers.csv}), multiplicative triple exponential smoothing reduces 2-year forecast error from $23.58\%$ (MLE SES) and $18.41\%$ (Holt) down to $6.39\%$ ($\text{RMSE}=32.49$) in milliseconds, establishing a strong transparent benchmark before moving to Box--Jenkins ARIMA/SARIMAX models.
+
+\begin{icsorefs}
+\bibitem{hyndman2021} Hyndman, R.J.; Athanasopoulos, G. \textit{Forecasting: Principles and Practice}, 3rd ed.; OTexts: Melbourne, 2021.
+\bibitem{winters1960} Winters, P.R. Forecasting sales by exponentially weighted moving averages. \textit{Manage.\ Sci.} \textbf{1960}, \textit{6}, 324--342.
+\bibitem{holt2004} Holt, C.C. Forecasting seasonals and trends by exponentially weighted moving averages. \textit{Int.\ J.\ Forecast.} \textbf{2004}, \textit{20}, 5--10.
+\end{icsorefs}
+
+\end{document}

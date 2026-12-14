@@ -1,0 +1,91 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Topic 08a (Optional Act.\ 13, p.\ 16) --- Block A3}
+  {Optional Activity: Reproducible Time Series Preprocessing with Pandas and Comparative Evaluation of GenAI Assistants}
+  {08a/ts-preprocessing/}
+  {Rigorous temporal alignment, frequency normalization, and return transformation are prerequisites for any valid time series forecast or financial analytics pipeline. Addressing both optional tasks on Slide~16 of Topic~08a, this report delivers: \emph{(i)} a reproducible SOLID Python workflow (\texttt{08a/\allowbreak{}ts-preprocessing/}) illustrating \texttt{Timestamp}, \texttt{Period}, \texttt{date\_\allowbreak{}range}, \texttt{to\_\allowbreak{}datetime}, \texttt{concat}, \texttt{shift}/\texttt{div}/\texttt{sub}/\texttt{mul}, \texttt{asfreq()}, and \texttt{resample()} across three real course datasets (\texttt{google.csv}, \texttt{msft\_\allowbreak{}aapl.csv}, and \texttt{sp500.csv}); and \emph{(ii)} a structured comparative assessment of Generative AI tools for time series data preprocessing backed by concrete failure-mode examples. Aligning the four equity series over the overlapping 2014--2016 business-day grid ($782$ trading days) exposes $26$ market holidays handled via forward-filling; base-100 normalization shows Microsoft leading cumulative growth ($+67.22\%$) ahead of Apple ($+46.57\%$), Google ($+38.82\%$), and S\&P~500 ($+22.21\%$, lowest annualized volatility at $13.19\%$ vs.\ $23.2\%$--$23.6\%$). Comparing quarterly-to-daily upsampling strategies demonstrates that time-aware linear interpolation halves reconstruction error relative to step forward-filling ($\text{MAE}=\$21.42$ vs.\ $\$40.62$). Finally, we justify why agentic coding assistants with live Python execution outperform standalone chat interfaces for temporal data wrangling.}
+  {time series preprocessing; pandas; resampling; frequency conversion; financial returns; GenAI evaluation}
+
+\section{Optional Activity 1: Original Pandas Time Series Preprocessing Pipeline}
+
+Financial and operational time series frequently arrive with heterogeneous date formats, mismatched calendar ranges, missing trading holidays, and disparate price scales. Following Slides~2--15 of Topic~08a, our modular pipeline (\texttt{08a/\allowbreak{}ts-preprocessing/\allowbreak{}src/\allowbreak{}preprocessing.py}) executes five core preprocessing stages on real course data (\texttt{google.csv}, \texttt{msft\_\allowbreak{}aapl.csv}, \texttt{sp500.csv}):
+\begin{enumerate}
+  \item \textbf{Datetime Primitives and Parsing:} Instantiates point-in-time \texttt{pd.Timestamp("2015-06-15")}, span-based \texttt{pd.Period("2015-06", freq="M")}, and a $1{,}042$-day business calendar via \texttt{pd.date\_\allowbreak{}range(..., freq="B")}, then converts string dates in all three CSVs with \texttt{pd.to\_\allowbreak{}datetime()} and indexes chronologically.
+  \item \textbf{Multi-Series Alignment and Holiday Exposure (\texttt{concat} + \texttt{asfreq}):} Inner-joining GOOG, AAPL, MSFT, and SP500 yields the common trading horizon \texttt{2014-01-02} to \texttt{2016-12-30}. Calling \texttt{asfreq("B")} converts the irregular trading index to a regular business-day grid ($782$ rows), explicitly surfacing $26$ US exchange holidays as \texttt{NaN}, which are carried forward via \texttt{ffill()} without look-ahead leakage.
+  \item \textbf{Vectorized Normalization and Growth Rates (\texttt{shift}, \texttt{div}, \texttt{sub}, \texttt{mul}):} Scaling each series by its initial value (\texttt{df.div(df.iloc[0]).mul(100)}) places assets ranging from $\$37.16$ (MSFT) to $1{,}831.98$ (S\&P~500) on an identical base-100 canvas (Figure~\ref{fig:norm}a). Daily percentage returns $r_t = 100\cdot(P_t/P_{t-1}-1)$ are computed via \texttt{df.div(df.shift(1)).sub(1).mul(100)}, from which 30-day annualized rolling volatility $\sigma_{30,t}\sqrt{252}$ is derived (Figure~\ref{fig:norm}b).
+  \item \textbf{Downsampling vs.\ Upsampling (\texttt{resample} vs.\ \texttt{asfreq}):} Downsampling GOOG from daily to monthly mean (\texttt{resample("ME").mean()}) and quarterly close (\texttt{resample("QE").last()}) suppresses high-frequency microstructure noise (Figure~\ref{fig:resamp}a). Conversely, upsampling quarterly closes back to business days highlights the risk of naive forward-filling (staircase bias, $\text{MAE}=\$40.62$) compared with time-indexed linear interpolation (\texttt{interpolate(method="time")}, $\text{MAE}=\$21.42$, $-47.3\%$ error, Figure~\ref{fig:resamp}b).
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Aligned 2014--2016 business-day performance and volatility summary ($782$ business days, $26$ holidays forward-filled).}
+  \label{tab:assets}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.88}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    Asset & Start Value & End Value & Cum.\ Growth (\%) & Mean Daily Ret.\ (\%) & Ann.\ Volatility (\%) & Return / Vol Ratio \\
+    \midrule
+    GOOG  & 556.00 & 771.82 & $+38.82$ & $+0.053$ & 23.57 & 0.56 \\
+    AAPL  & 79.02  & 115.82 & $+46.57$ & $+0.060$ & 23.60 & 0.64 \\
+    \textbf{MSFT} & 37.16 & 62.14 & \textbf{$+67.22$} & \textbf{$+0.077$} & 23.21 & \textbf{0.83} \\
+    SP500 & 1831.98 & 2238.83 & $+22.21$ & $+0.029$ & \textbf{13.19} & 0.55 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../figures/fig1_normalized_growth_volatility.png}
+  \caption{Optional Activity~1: (a) base-100 indexed multi-asset growth; (b) 30-day rolling annualized return volatility.}
+  \label{fig:norm}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../figures/fig2_resampling_frequency.png}
+  \caption{Optional Activity~1: (a) daily-to-monthly/quarterly downsampling; (b) quarterly-to-daily upsampling (\texttt{ffill} vs.\ time interpolation).}
+  \label{fig:resamp}
+\end{figure}
+
+\section{Optional Activity 2: Which GenAI Tool Is Most Appropriate for Time Series Preprocessing?}
+
+Time series data wrangling carries subtle failure modes---deprecated pandas frequency aliases (\texttt{"M"}/\texttt{"Q"} $\to$ \texttt{"ME"}/\texttt{"QE"} in pandas~2.2+), timezone/DST shifts, silent look-ahead leakage when using \texttt{bfill()} or centered rolling windows before train/test splitting, and column-name mismatches across CSVs (\texttt{Date} vs.\ \texttt{date}). Table~\ref{tab:genai} compares four representative GenAI workflows on concrete preprocessing tasks.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparative evaluation of GenAI tools for time series data preprocessing.}
+  \label{tab:genai}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.88}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{3.7cm}@{}}
+    \toprule
+    GenAI Tool & Key Strengths in TS Wrangling & Common Pitfalls & Best Use Case \\
+    \midrule
+    \textbf{Agentic IDE Assistants} (Antigravity / Claude Code / Cursor) & Inspect actual CSV headers/types, execute pandas scripts directly, catch pandas~2.x deprecations (\texttt{"ME"}/\texttt{"QE"}), write \texttt{pytest} anti-leakage assertions. & Requires local sandbox/env setup and disciplined prompt scoping. & \textbf{Recommended} for end-to-end production pipelines and multi-file alignment. \\
+    \textbf{ChatGPT + Code Interpreter} & Built-in Python sandbox plots uploaded CSVs instantly; fast exploratory anomaly \& missing-date checks. & Ephemeral workspace; weak version control and harder integration into modular repos. & Rapid ad-hoc EDA on small single CSVs. \\
+    \textbf{GitHub Copilot (Inline)} & Low-latency autocompletion for repetitive \texttt{resample}, \texttt{shift}, and \texttt{rolling} idioms. & Limited multi-file schema awareness; can auto-complete look-ahead \texttt{bfill()} silently. & Day-to-day code velocity inside known schemas. \\
+    \textbf{Plain Web Chat LLMs} (no execution) & Strong conceptual explanations of stationarity, resampling, and pandas APIs. & Hallucinates column names (\texttt{Date} vs.\ \texttt{date}) and outdated pandas~1.x frequency codes. & Learning concepts; unsuitable as standalone wrangling tool. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Concrete Justification with Examples:} When building this exact pipeline, non-executing web LLMs routinely emit \texttt{df.resample("M")} (which raises a \texttt{FutureWarning}/error in pandas~2.3) and assume identical \texttt{"Date"} headers across files (failing on \texttt{msft\_aapl.csv} and \texttt{sp500.csv}, which use lowercase \texttt{"date"}). Likewise, asking a chat LLM to ``fill missing dates'' often produces \texttt{interpolate()} across the full series \emph{before} splitting train and test, leaking future prices into historical folds. By contrast, an \textbf{agentic coding assistant with local execution} reads the exact CSV headers, verifies zero \texttt{NaN} counts and no look-ahead leakage programmatically, and turns the wrangling logic into tested, reusable Python modules.
+
+\section{Conclusions}
+
+Proper temporal alignment (\texttt{asfreq("B")} + \texttt{ffill}), base-100 normalization, and explicit choice between step forward-filling and time-aware interpolation prevent silent bias in financial and forecasting datasets. Pairing these pandas primitives with an execution-capable agentic GenAI assistant combines rapid iteration with automated schema and anti-leakage verification.
+
+\begin{icsorefs}
+\bibitem{mckinney2022} McKinney, W. \textit{Python for Data Analysis}, 3rd ed.; O'Reilly Media: Sebastopol, CA, 2022.
+\bibitem{hyndman2021} Hyndman, R.J.; Athanasopoulos, G. \textit{Forecasting: Principles and Practice}, 3rd ed.; OTexts: Melbourne, 2021.
+\end{icsorefs}
+
+\end{document}
