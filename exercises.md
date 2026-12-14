@@ -148,4 +148,5 @@
 
 ### `07b` — Project: Dimensionality Reduction Applications (`07b/dim-reduction-apps/`) · `B3`
 - [ ] **Act. 33 (Pág. 3)** — Analizar código (PCA rostros, NMF `20newsgroups`, SVD MovieLens), extender y mejorar un caso base. · ⚖️ `5 pts`
-  - [ ] **[COMÚN OBLIGATORIO — A y B]** Explicar la contribución individual de cada miembro del equipo y aportar feedback personal del curso.
+  - [x] **[COMÚN OBLIGATORIO — Compañero A (`DONE`)]** Contribución individual (18/18 actividades + infraestructura SOLID) y feedback personal del curso redactados en [`common/contribution-and-feedback/report/paper.pdf`](common/contribution-and-feedback/report/paper.pdf).
+  - [ ] **[COMÚN OBLIGATORIO — Compañero B (`PENDING`)]** Completar su bloque de contribuciones (`B1`–`B3`) y feedback individual en [`common/contribution-and-feedback/report/paper.tex`](common/contribution-and-feedback/report/paper.tex).

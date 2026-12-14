@@ -1,0 +1,80 @@
+\documentclass[9.5pt]{article}
+\usepackage{../../../shared/paper/icso_paper}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+
+\begin{document}
+
+\icsoheader
+  {Mandatory Common Deliverable (07b, Slide 3)}
+  {Team Member Contributions and Individual Course Feedback --- Statistical Learning / Machine Learning II}
+  {common/contribution-and-feedback/}
+  {This mandatory closing section addresses Slide~3 of Topic~07b (\emph{``Mandatory!: explain the contribution of each team member and provide individual feedback on the course''}). It documents the exact division of workload across all 33 course activities ($125$ total workload points) between Team Member~A (\texttt{@b0rxx}, Persona~1: Supervised Ensembles, Time Series Analysis, and shared SOLID repository engineering; $18/18$ activities completed, $61/61$ points) and Team Member~B (Persona~2: Unsupervised Clustering and Dimensionality Reduction; $15$ activities, $64$ points), followed by each member's individual, constructive feedback on \emph{Statistical Learning / Machine Learning~II} (MUCEIM, UPV).}
+  {team contributions; workload distribution; reproducible ML engineering; individual course feedback; MUCEIM UPV}
+
+\section{Team Work Allocation and Individual Contributions}
+
+To maximize modularity, avoid merge conflicts, and guarantee balanced workload across the 33 verified activities ($22$ \texttt{.pptx} decks, $755$ slides audited via Apple Vision OCR), the team partitioned the course into six thematic blocks (three for Team Member~A and three for Team Member~B) built atop a shared SOLID Python repository (\texttt{muceim-statistical-work}). Table~\ref{tab:contrib} summarizes each member's ownership, deliverables, and verification status.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of team workload allocation, concrete deliverables, and verification status (33 activities, 125 pts).}
+  \label{tab:contrib}
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \renewcommand{\arraystretch}{0.92}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{8.2cm}cc@{}}
+    \toprule
+    Member & Block / Scope & Concrete Deliverables and Technical Contributions & Acts.\ (Pts) & Status \\
+    \midrule
+    \textbf{Team Member A} (\texttt{@b0rxx}, Persona~1) & \textbf{Shared Core \& Architecture} & Designed SOLID repo layout, \texttt{AGENTS.md}, \texttt{exercises.md}, \texttt{README.md}, \texttt{shared/\allowbreak{}core/} metrics/plotting, \texttt{shared/\allowbreak{}data/} CLI fetchers, \texttt{shared/\allowbreak{}algorithms/\allowbreak{}\{ensembles,timeseries\}/}, MDPI \texttt{icso\_\allowbreak{}paper.sty}, 14 offline \texttt{pytest} tests, and \texttt{ruff} linting (0 errors). & Infra & \textbf{DONE} \\
+    \addlinespace[2pt]
+    \textbf{Team Member A} & \textbf{Block A1} (\texttt{01}, \texttt{02}, \texttt{02c}) & Acts.~1--7: Bias--variance Monte Carlo, Bagging/Boosting/Voting/Stacking + EU AI Act ethics; CLT/Bootstrap, RF vs.\ ET (clf/reg), OOB early stopping, 6 verbatim YouTube summaries; 3-page paper on \texttt{BBDD\_\allowbreak{}V7\_\allowbreak{}SINCO} vs.\ Soriano~(2024) + \emph{Optional} Solly~(2026) (\texttt{BalancedBagging HGB} $\le 8\%$: \textbf{EUR~1,278,552}, $3.15\times$ baseline). & 7 (24) & \textbf{DONE} \\
+    \addlinespace[2pt]
+    \textbf{Team Member A} & \textbf{Block A2} (\texttt{03}, \texttt{03c}, \texttt{03d}) & Acts.~8--12: 5 boosting libraries + 2 StatQuest verbatim summaries, \texttt{scale\_\allowbreak{}pos\_\allowbreak{}weight}, native categoricals + \texttt{.ubj} reload; Hurricane Cat Bonds on $3.48\text{M}$ rows / $143{,}490$ storms (Lemke~2025 \& Men~2025 summaries, $-82.5\%$ basis risk); Dynamic Pricing summary (Juan~2025) + \emph{Optional} PWL-MILP(XGBoost) in HiGHS ($1.36\%$ oracle gap at $T=48$). & 5 (19) & \textbf{DONE} \\
+    \addlinespace[2pt]
+    \textbf{Team Member A} & \textbf{Block A3} (\texttt{08a}--\texttt{08d}) & Acts.~13--18: \emph{Optional} pandas TS preprocessing + GenAI audit; \emph{Optional} TSA~101 \& Holt--Winters ($\text{MAPE}=6.39\%$); \emph{Optional} Box--Jenkins ADF/Auto-SARIMA/SARIMAX + video \texttt{9Kc5vuC48ME}; Mandatory AQUAWISE project with verified Docker image (\texttt{aquawise-forecast:v2}), teacher-forced leakage audit, and 4-fold recursive CatBoost/Ensemble benchmark ($\text{RMSE}=10.89\text{ L}$). & 6 (18) & \textbf{DONE} \\
+    \midrule
+    \textbf{Team Member B} (Persona~2) & \textbf{Blocks B1--B3} (\texttt{04}--\texttt{07b}) & Acts.~19--33: Unsupervised clustering (K-Means, HC, BR-Ward 3-page paper, GMM/EM, DBSCAN, DBSCAN-VRP, sales clustering, AI call proposal, business case presentation) and Dimensionality Reduction (PCA, FA, t-SNE, SVD, NMF, \texttt{07b} application extension). \emph{[Detailed summary to be filled in by Team Member~B upon completion.]} & 15 (64) & \emph{Pending B} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Detailed Breakdown of Team Member A's Contribution (\texttt{@b0rxx})}
+\begin{itemize}
+  \item \textbf{Complete Coverage of Mandatory and Optional Activities ($18/18$):} Delivered 10 self-contained, reproducible 3-page academic papers (\texttt{01}, \texttt{02}, \texttt{02c}, \texttt{03}, \texttt{03c}, \texttt{03d}, \texttt{08a}, \texttt{08b}, \texttt{08c}, \texttt{08d}), each compiled via Tectonic with zero \texttt{Overfull \textbackslash hbox} warnings, 300~DPI figures, and CSV result artifacts. Every optional exercise in the assigned topics---including Solly et al.~(2026) in \texttt{02c}, nonlinear ML linearization via PWL-MILP in \texttt{03d}, and all five optional time series activities in \texttt{08a}--\texttt{08c}---was implemented, benchmarked, and explicitly labeled.
+  \item \textbf{Verbatim Media Synthesis and Paper Audits:} Extracted verbatim transcripts for all 9 assigned YouTube videos across Topics~\texttt{02}, \texttt{03}, and \texttt{08c}, and synthesized all 5 assigned research articles (Soriano~2024, Solly~2026, Lemke~2025, Men~2025, and Juan~2025) with direct quantitative comparisons against our reproduced pipelines.
+  \item \textbf{Software Engineering Rigor and Reproducibility:} Established clean SOLID abstractions, zero-leakage train/validation/test pipelines, deterministic seeding (\texttt{seed=42}), on-demand dataset fetchers keeping heavy CSV/XLSX files out of Git, a live-tested Docker batch container (\texttt{aquawise-forecast:v2}), 14 fast offline \texttt{pytest} unit tests, and 0-warning \texttt{ruff} static checks so Team Member~B can plug Blocks~\texttt{B1}--\texttt{B3} directly into the same repository seamlessly.
+\end{itemize}
+
+\subsection{Detailed Breakdown of Team Member B's Contribution}
+\noindent\textit{[TO BE COMPLETED BY TEAM MEMBER B upon finishing Blocks~B1 (\texttt{04}, \texttt{05}, \texttt{05b}, \texttt{05c}), B2 (\texttt{06}, \texttt{06b}), and B3 (\texttt{07}, \texttt{07b}): summarize the key algorithms implemented, datasets evaluated, 3-page BR-Ward paper, class presentation, and \texttt{07b} dimensionality-reduction extension.]}
+
+\section{Individual Course Feedback}
+
+\subsection{Individual Feedback --- Team Member A (\texttt{@b0rxx})}
+
+\textbf{What Worked Exceptionally Well:}
+\begin{enumerate}
+  \item \textbf{Direct Bridge Between Theory, Research, and Industry Practice:} Structuring each methodological unit (Bagging, Boosting, Time Series) so that it immediately culminates in a real-world applied project (\texttt{02c} Spanish auto-insurance underwriting, \texttt{03c} parametric hurricane Cat Bonds on $3.48\text{M}$ storm track points, \texttt{03d} learnheuristic dynamic pricing, and \texttt{08d} containerized AQUAWISE water forecasting) made the theoretical concepts concrete and memorable. Reading and replicating active UPV/ICSO research papers (Soriano~2024, Solly~2026, Men~2025, Juan~2025) gave genuine exposure to how statistical learning is published and deployed.
+  \item \textbf{Emphasis on Business-Aligned Evaluation Over Naive Accuracy:} Projects~\texttt{02c} and~\texttt{03c} powerfully demonstrated that raw classification accuracy is misleading under severe class imbalance and asymmetric financial payoffs; optimizing expected profit under a hard omission cap ($\le 8\%$) or minimizing parametric basis risk in USD forced us to think like applied data scientists rather than leaderboard optimizers.
+  \item \textbf{Responsible Integration of GenAI and Production Tooling:} Explicitly encouraging the critical use of GenAI alongside real software artifacts (e.g., Docker containers in \texttt{08d}, model serialization in \texttt{03}, and optimization hybrids in \texttt{03d}) reflects modern ML engineering workflows far better than closed-book toy exercises.
+\end{enumerate}
+
+\textbf{Key Personal Learning Takeaways:}
+The most valuable technical lessons came from auditing subtle pitfalls that appear in real pipelines: \emph{(i)} ensuring strict anti-leakage boundaries when imputing, scaling, or selecting features before splitting; \emph{(ii)} distinguishing teacher-forced 1-step lag evaluation from honest multi-step recursive forecasting in time series (\texttt{08d}); and \emph{(iii)} seeing firsthand how combining machine learning surrogates with mathematical optimization (\texttt{PWL-MILP} over XGBoost in \texttt{03d}) or domain-aware hierarchical architectures (\texttt{03c}) unlocks improvements that hyperparameter tuning alone cannot achieve.
+
+\textbf{Constructive Suggestions for Future Editions:}
+\begin{itemize}
+  \item \textbf{Leakage-Free Reference Snippets and Modern API Maintenance:} Updating a few starter code snippets in the slides to current library APIs (e.g., pandas~2.2+ frequency codes \texttt{"ME"}/\texttt{"QE"} instead of \texttt{"M"}/\texttt{"Q"}, \texttt{scikit-learn} \texttt{Pipeline} wrappers, and explicitly illustrating recursive multi-step forecasting in \texttt{08d} Slide~29) would prevent students from inheriting subtle leakage or deprecation warnings.
+  \item \textbf{Unified Environment and Dataset Manifest:} Providing a single pinned \texttt{requirements.txt} (Python~3.11+) and a concise dataset-to-slide mapping table at the start of the course would save setup time and let teams focus immediately on modeling, statistical analysis, and experimental rigor.
+  \item \textbf{Optional Live Code-Audit Checkpoint:} A brief mid-term review session focused specifically on pipeline hygiene (chronological splits, OOB vs.\ CV diagnostics, and calibration) would further elevate the quality of final project deliverables.
+\end{itemize}
+
+\noindent Overall, \emph{Statistical Learning / Machine Learning~II} has been one of the most practical, demanding, and rewarding courses in the MUCEIM program, equipping us with both the statistical intuition and the engineering discipline needed to design, validate, and deploy real-world ML systems.
+
+\subsection{Individual Feedback --- Team Member B}
+\noindent\textit{[TO BE COMPLETED BY TEAM MEMBER B: share your personal assessment of the course, most valuable clustering and dimensionality-reduction takeaways, and constructive suggestions for future editions before final submission.]}
+
+\end{document}

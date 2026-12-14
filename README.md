@@ -85,7 +85,7 @@
 ## Tareas comunes y entrega final
 
 - [x] **`DONE`** — Estructura SOLID, plantilla LaTeX MDPI ([`shared/paper/icso_paper.sty`](shared/paper/icso_paper.sty)), fetchers de datasets ([`shared/data/`](shared/data/)) y guía [`AGENTS.md`](AGENTS.md).
-- [ ] **`PENDING`** — Contribución individual y feedback personal del curso (obligatorio en Act. 33 / `07b`).
+- [x] **`DONE` (Compañero A) · `PENDING` (Compañero B)** — Contribución individual y feedback personal del curso (obligatorio en Act. 33 / `07b`) · [`common/contribution-and-feedback/`](common/contribution-and-feedback/) · [`paper.pdf`](common/contribution-and-feedback/report/paper.pdf).
 - [ ] **`PENDING`** — Revisión cruzada A ↔ B e integración final del informe PDF para entrega.
 
 ## Cómo funciona la arquitectura
