@@ -78,7 +78,10 @@ def test_topic_02c_customer_classification_pipeline(tmp_path: Path) -> None:
     import pandas as pd
 
     root = Path(__file__).resolve().parents[1]
+    if str(root / "02c" / "customer-classification") not in sys.path:
+        sys.path.insert(0, str(root / "02c" / "customer-classification"))
     mod = _load_module(root / "02c" / "customer-classification" / "src" / "pipeline.py", "pipe_02c")
+    opt_mod = _load_module(root / "02c" / "customer-classification" / "src" / "optimization.py", "opt_02c")
 
     rng = np.random.default_rng(42)
     n = 300
@@ -106,6 +109,13 @@ def test_topic_02c_customer_classification_pipeline(tmp_path: Path) -> None:
     assert len(rows) == 13
     assert (tmp_path / "fig1_profit_and_roc.png").exists()
     assert (tmp_path / "fig2_omission_profit_curve.png").exists()
+
+    opt_rows, fi_rows = opt_mod.run_top_models_optimization(
+        split, feats, tmp_path, baseline_rows=rows, seed=42, fast_mode=True
+    )
+    assert len(opt_rows) == 8
+    assert len(fi_rows) == len(feats)
+    assert (tmp_path / "fig3_model_optimization.png").exists()
 
 
 def test_topic_03_boosting_methods(tmp_path: Path) -> None:

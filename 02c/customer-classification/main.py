@@ -10,6 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import pandas as pd
+from src.optimization import run_top_models_optimization
 from src.pipeline import (
     prepare_insurance_split,
     run_customer_classification_benchmark,
@@ -61,6 +62,19 @@ def main() -> None:
             f"[{r.group:21s}] {r.model_name:27s} | ValAUC={r.val_auc:.4f} | TestAUC={r.test_auc:.4f} "
             f"| Excl={r.excluded_pct:4.1f}% | Profit=EUR {r.est_profit_eur:10,.0f} ({r.profit_pct_max:4.1f}%) "
             f"| Fit={r.fit_time_s:5.2f}s"
+        )
+
+    print("\n--- Model Optimization on Top-4 Table 1 Models (RandomizedSearch + 5-Fold CV + ES + OOF Stacking) ---")
+    opt_rows, fi_rows = run_top_models_optimization(
+        split, union_feats, figures_dir, baseline_rows=rows, seed=SEED
+    )
+    save_rows_csv(results_dir / "model_optimization_top4.csv", [r.to_row() for r in opt_rows])
+    save_rows_csv(results_dir / "feature_importance_consensus.csv", fi_rows)
+    for r in opt_rows:
+        print(
+            f"[{r.strategy:23s}] {r.model_name:32s} | OOF={r.oof_auc:.4f}±{r.cv_auc_std:.4f} "
+            f"| TestAUC={r.test_auc:.4f} | PR={r.test_pr_auc:.3f} | Excl={r.excluded_pct:4.1f}% "
+            f"| Profit=EUR {r.est_profit_eur:10,.0f} ({r.profit_pct_max:4.1f}%) | BestIter={r.avg_best_iter:5.1f} | {r.total_fit_time_s:5.1f}s"
         )
 
 
