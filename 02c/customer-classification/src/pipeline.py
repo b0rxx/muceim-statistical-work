@@ -329,6 +329,7 @@ def run_customer_classification_benchmark(
         early_stopping_rounds=30,
         random_seed=seed,
         thread_count=4,
+        allow_writing_files=False,
         verbose=False,
     )
     cat_es.fit(X_tr, split.y_train, eval_set=(X_va, split.y_val), verbose=False)

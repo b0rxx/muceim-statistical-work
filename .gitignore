@@ -31,6 +31,7 @@ uv.lock
 .coverage
 htmlcov/
 .mplconfig/
+catboost_info/
 
 # Artefactos temporales de LaTeX (se conservan *.tex, *.sty y *.pdf)
 *.aux
