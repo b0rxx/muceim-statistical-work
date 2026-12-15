@@ -120,7 +120,7 @@ def test_topic_02c_customer_classification_pipeline(tmp_path: Path) -> None:
     ine_var, ine_abl = opt_mod.run_ine_pca_extension(
         split, feats, tmp_path, variance_threshold=0.80, seed=42, fast_mode=True
     )
-    assert len(ine_var) >= 2 and len(ine_abl) == 4
+    assert len(ine_var) >= 2 and len(ine_abl) == 5
     assert (tmp_path / "fig4_ine_pca_analysis.png").exists()
 
 

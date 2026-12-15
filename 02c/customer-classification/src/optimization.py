@@ -636,26 +636,68 @@ def run_ine_pca_extension(
             }
         )
 
-    # (a) Anti-pattern reference: Global PCA (20 PCs on all features) + LightGBM
+    # (a) Stage 1: Original Table 1 baseline (Single 90/10 split, 20 Union, default 0.50 threshold)
     t0 = time.perf_counter()
-    oof_gpca, te_gpca = np.zeros(len(y_dev)), np.zeros(len(y_te))
-    k_glob = min(20, X_dev_all.shape[1])
-    for f_idx, (tr_i, va_i) in enumerate(skf.split(X_dev_all, y_dev)):
-        sc_g = StandardScaler().fit(X_dev_all.iloc[tr_i])
-        pca_g = PCA(n_components=k_glob, random_state=seed).fit(sc_g.transform(X_dev_all.iloc[tr_i]))
-        Xtr_g = pca_g.transform(sc_g.transform(X_dev_all.iloc[tr_i]))
-        Xva_g = pca_g.transform(sc_g.transform(X_dev_all.iloc[va_i]))
-        Xte_g = pca_g.transform(sc_g.transform(X_te_all))
-        m = lgb.LGBMClassifier(
-            n_estimators=max_rounds, num_leaves=15, learning_rate=0.02, min_child_samples=40 if fast_mode else 80,
-            reg_lambda=15.0, subsample=0.8, colsample_bytree=0.75, random_state=seed + f_idx, n_jobs=4, verbose=-1,
-        )
-        m.fit(Xtr_g, y_dev[tr_i], eval_set=[(Xva_g, y_dev[va_i])], eval_metric="auc", callbacks=[lgb.early_stopping(es_rounds, verbose=False)])
-        oof_gpca[va_i] = m.predict_proba(Xva_g)[:, 1]
-        te_gpca += m.predict_proba(Xte_g)[:, 1] / n_splits
-    _record(f"Global PCA ({k_glob} PCs) + LGBM", k_glob, oof_gpca, te_gpca, time.perf_counter() - t0)
+    xgb_s1 = xgb.XGBClassifier(
+        n_estimators=100 if fast_mode else 500, learning_rate=0.04, max_depth=5, subsample=0.8,
+        colsample_bytree=0.8, eval_metric="auc", early_stopping_rounds=30, random_state=seed, n_jobs=4,
+    )
+    xgb_s1.fit(split.X_train[selected_features], split.y_train, eval_set=[(split.X_val[selected_features], split.y_val)], verbose=False)
+    te_s1 = xgb_s1.predict_proba(split.X_test[selected_features])[:, 1]
+    dt_s1 = time.perf_counter() - t0
+    pred_s1 = (te_s1 >= 0.50).astype(int)
+    max_profit = float(kpi_te[kpi_te > 0].sum())
+    p_s1 = float(kpi_te[pred_s1 == 0].sum())
+    ablation_rows.append(
+        {
+            "configuration": "1. Baseline (Single Split, 0.50)",
+            "n_features": len(selected_features),
+            "oof_auc": float(roc_auc_score(split.y_val, xgb_s1.predict_proba(split.X_val[selected_features])[:, 1])),
+            "test_auc": float(roc_auc_score(y_te, te_s1)),
+            "test_pr_auc": float(average_precision_score(y_te, te_s1)),
+            "oof_excluded_pct": float(pred_s1.mean() * 100.0),
+            "profit_oof_thr_eur": p_s1,
+            "profit_exact_8pct_eur": p_s1,
+            "profit_8pct_max_pct": float(100.0 * p_s1 / max_profit) if max_profit > 0 else 0.0,
+            "fit_time_s": float(dt_s1),
+        }
+    )
 
-    # (b) Baseline reference: XGBoost (20 Union, No PCA)
+    # (b) Stage 2: + Only INE-PCA (k=5, >=80% var) on the exact same Single Split & default 0.50 cutoff
+    t0 = time.perf_counter()
+    sc_s2 = StandardScaler().fit(split.X_train[ine_cols])
+    pca_s2 = PCA(n_components=k_selected, random_state=seed).fit(sc_s2.transform(split.X_train[ine_cols]))
+    signs_s2 = np.sign(pca_s2.components_[np.arange(k_selected), np.argmax(np.abs(pca_s2.components_), axis=1)])
+    signs_s2[signs_s2 == 0.0] = 1.0
+    cols_s2 = selected_features + [f"INE_PC{j + 1}" for j in range(k_selected)]
+    Xtr_s2 = pd.DataFrame(np.hstack([split.X_train[selected_features].to_numpy(), pca_s2.transform(sc_s2.transform(split.X_train[ine_cols])) * signs_s2]), columns=cols_s2)
+    Xva_s2 = pd.DataFrame(np.hstack([split.X_val[selected_features].to_numpy(), pca_s2.transform(sc_s2.transform(split.X_val[ine_cols])) * signs_s2]), columns=cols_s2)
+    Xte_s2 = pd.DataFrame(np.hstack([split.X_test[selected_features].to_numpy(), pca_s2.transform(sc_s2.transform(split.X_test[ine_cols])) * signs_s2]), columns=cols_s2)
+    xgb_s2 = xgb.XGBClassifier(
+        n_estimators=100 if fast_mode else 500, learning_rate=0.04, max_depth=5, subsample=0.8,
+        colsample_bytree=0.8, eval_metric="auc", early_stopping_rounds=30, random_state=seed, n_jobs=4,
+    )
+    xgb_s2.fit(Xtr_s2, split.y_train, eval_set=[(Xva_s2, split.y_val)], verbose=False)
+    te_s2 = xgb_s2.predict_proba(Xte_s2)[:, 1]
+    dt_s2 = time.perf_counter() - t0
+    pred_s2 = (te_s2 >= 0.50).astype(int)
+    p_s2 = float(kpi_te[pred_s2 == 0].sum())
+    ablation_rows.append(
+        {
+            "configuration": f"2. + INE-PCA (k={k_selected}, Single, 0.50)",
+            "n_features": len(cols_s2),
+            "oof_auc": float(roc_auc_score(split.y_val, xgb_s2.predict_proba(Xva_s2)[:, 1])),
+            "test_auc": float(roc_auc_score(y_te, te_s2)),
+            "test_pr_auc": float(average_precision_score(y_te, te_s2)),
+            "oof_excluded_pct": float(pred_s2.mean() * 100.0),
+            "profit_oof_thr_eur": p_s2,
+            "profit_exact_8pct_eur": p_s2,
+            "profit_8pct_max_pct": float(100.0 * p_s2 / max_profit) if max_profit > 0 else 0.0,
+            "fit_time_s": float(dt_s2),
+        }
+    )
+
+    # (c) Stage 3: + 5-Fold CV + ES + Tuned + <=8% Omission (No PCA)
     t0 = time.perf_counter()
     oof_xb, te_xb = np.zeros(len(y_dev)), np.zeros(len(y_te))
     for f_idx, (tr_i, va_i) in enumerate(skf.split(X_dev_all, y_dev)):
@@ -667,9 +709,9 @@ def run_ine_pca_extension(
         m.fit(X_dev_all[selected_features].iloc[tr_i], y_dev[tr_i], eval_set=[(X_dev_all[selected_features].iloc[va_i], y_dev[va_i])], verbose=False)
         oof_xb[va_i] = m.predict_proba(X_dev_all[selected_features].iloc[va_i])[:, 1]
         te_xb += m.predict_proba(X_te_all[selected_features])[:, 1] / n_splits
-    _record("XGBoost (20 Union, No PCA)", len(selected_features), oof_xb, te_xb, time.perf_counter() - t0)
+    _record("3. + 5-Fold CV+ES+<=8% (No PCA)", len(selected_features), oof_xb, te_xb, time.perf_counter() - t0)
 
-    # (c) Selective INE-PCA + Balanced Bagging HGB (19 Union + k INE PCs)
+    # (d) Stage 4a: Full Pipeline — INE-PCA (k=5) + 5-Fold CV+ES + <=8% Omission (BalBag HGB)
     t0 = time.perf_counter()
     oof_bbp, te_bbp = np.zeros(len(y_dev)), np.zeros(len(y_te))
     for f_idx, (tr_i, va_i) in enumerate(skf.split(X_dev_all, y_dev)):
@@ -682,9 +724,9 @@ def run_ine_pca_extension(
         bb.fit(Xtr_p, y_dev[tr_i])
         oof_bbp[va_i] = bb.predict_proba(Xva_p)[:, 1]
         te_bbp += bb.predict_proba(Xte_p)[:, 1] / n_splits
-    _record(f"BalBag HGB (19U + {k_selected} INE-PCs)", len(base_no_ine) + k_selected, oof_bbp, te_bbp, time.perf_counter() - t0)
+    _record(f"4a. Full: BalBag + {k_selected} INE-PCs", len(base_no_ine) + k_selected, oof_bbp, te_bbp, time.perf_counter() - t0)
 
-    # (d) Selective INE-PCA + XGBoost (20 Union + k INE PCs — highest economic profit)
+    # (e) Stage 4b: Full Pipeline — INE-PCA (k=5) + 5-Fold CV+ES + <=8% Omission (XGBoost peak)
     t0 = time.perf_counter()
     oof_xp, te_xp = np.zeros(len(y_dev)), np.zeros(len(y_te))
     for f_idx, (tr_i, va_i) in enumerate(skf.split(X_dev_all, y_dev)):
@@ -697,11 +739,11 @@ def run_ine_pca_extension(
         m.fit(Xtr_p, y_dev[tr_i], eval_set=[(Xva_p, y_dev[va_i])], verbose=False)
         oof_xp[va_i] = m.predict_proba(Xva_p)[:, 1]
         te_xp += m.predict_proba(Xte_p)[:, 1] / n_splits
-    _record(f"XGBoost (20U + {k_selected} INE-PCs)", len(selected_features) + k_selected, oof_xp, te_xp, time.perf_counter() - t0)
+    _record(f"4b. Full: XGBoost + {k_selected} INE-PCs", len(selected_features) + k_selected, oof_xp, te_xp, time.perf_counter() - t0)
 
-    # 3. Figure 4: Dual-Panel Scree + Cumulative Variance Plot & Economic Impact
+    # 3. Figure 4: Dual-Panel Scree + Cumulative Variance Plot & Progressive Economic Lift
     configure_plot_style()
-    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.0))
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.1))
 
     # Panel (a): Scree bars (% per PC) + cumulative variance line + 80% threshold
     x_pc = np.arange(max_show)
@@ -735,25 +777,33 @@ def run_ine_pca_extension(
     h2, l2 = ax2.get_legend_handles_labels()
     axes[0].legend(h1 + h2, l1 + l2, fontsize=7.2, loc="center right")
 
-    # Panel (b): Economic impact comparing Global PCA vs No PCA vs Selective INE-PCA (@8.0%)
+    # Panel (b): Progressive Step-by-Step Economic Lift (Baseline -> +INE-PCA -> +CV/ES/<=8% -> Full)
     labels_b = [str(r["configuration"]) for r in ablation_rows]
     profs_m = [float(r["profit_exact_8pct_eur"]) / 1e6 for r in ablation_rows]
-    cols_b = [PALETTE[1], PALETTE[7], PALETTE[0], PALETTE[2]]
+    cols_b = [PALETTE[7], PALETTE[3], PALETTE[4], PALETTE[0], PALETTE[2]]
     ypos_b = np.arange(len(labels_b))
     bars_b = axes[1].barh(ypos_b, profs_m, color=cols_b, alpha=0.90)
     for i, b in enumerate(bars_b):
         p_val = float(ablation_rows[i]["profit_exact_8pct_eur"])
-        auc_v = float(ablation_rows[i]["test_auc"])
-        axes[1].text(b.get_width() + 0.015, i, f"€{p_val/1e6:.3f}M (AUC {auc_v:.3f})", va="center", fontsize=7.5, fontweight="bold" if i == len(bars_b) - 1 else "normal")
-    axes[1].axvline(1.232663, color=PALETTE[3], ls="-.", lw=1.4, label="Soriano 2024 (€1.233M)")
-    axes[1].axvline(1.313066, color=PALETTE[4], ls=":", lw=1.5, label="Top-4 Stack No PCA (€1.313M)")
+        delta_k = (p_val - p_s1) / 1e3
+        tag = f"€{p_val/1e6:.3f}M" if i == 0 else f"€{p_val/1e6:.3f}M ({delta_k:+.1f}k)"
+        axes[1].text(
+            b.get_width() + 0.008,
+            i,
+            tag,
+            va="center",
+            fontsize=7.3,
+            fontweight="bold" if i == len(bars_b) - 1 else "normal",
+        )
+    axes[1].axvline(1.232663, color=PALETTE[1], ls="-.", lw=1.4, label="Soriano 2024 (€1.233M)")
+    axes[1].axvline(1.313066, color=PALETTE[0], ls=":", lw=1.4, label="Top-4 Stack No PCA (€1.313M)")
     axes[1].set_yticks(ypos_b)
-    axes[1].set_yticklabels(labels_b, fontsize=8.0)
-    axes[1].set_ylim(len(labels_b) - 0.15, -0.55)
-    axes[1].set_xlim(0.0, max(profs_m) * 1.44)
-    axes[1].set_xlabel("Realized Test Profit at 8.0% Omission (€ Millions)")
-    axes[1].set_title("(b) Global PCA vs. Selective INE-Block PCA Impact")
-    axes[1].legend(fontsize=7.2, loc="lower right")
+    axes[1].set_yticklabels(labels_b, fontsize=7.7)
+    axes[1].set_ylim(len(labels_b) - 0.1, -0.55)
+    axes[1].set_xlim(1.05, max(profs_m) * 1.15)
+    axes[1].set_xlabel("Realized Test Profit (€ Millions)")
+    axes[1].set_title("(b) Step-by-Step Lift: Baseline -> +INE-PCA -> +CV/ES/<=8%")
+    axes[1].legend(fontsize=7.1, loc="lower right")
 
     fig.tight_layout()
     save_figure(fig, figures_dir / "fig4_ine_pca_analysis.png")

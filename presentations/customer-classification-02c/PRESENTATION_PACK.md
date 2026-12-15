@@ -10,7 +10,7 @@
 > 1. `figures/fig1_profit_and_roc.png` — Beneficio en test (€M) de los 13 modelos base + curvas ROC ($n = 15{,}486$).
 > 2. `figures/fig2_omission_profit_curve.png` — Sensibilidad del beneficio real frente a la tasa de omisión de clientes (0 % a 16 %, corte Solly en 8 %).
 > 3. `figures/fig3_model_optimization.png` — Salto "Antes vs. Después" al aplicar Model Optimization (RandomizedSearch + 5-Fold CV + Early Stopping + OOF Stacking) a los Top-4 de Table 1 + Top-10 variables de riesgo consensuadas.
-> 4. `figures/fig4_ine_pca_analysis.png` — Scree Plot + Varianza Acumulada del bloque censal `INE_*` (57 cols → $k=5$ al umbral $\ge 80\%$ = `83,3 %`) + comparativa económica Global PCA vs. Selective INE-PCA (`XGBoost 20U + 5 INE-PCs = 1.322.317 €`).
+> 4. `figures/fig4_ine_pca_analysis.png` — Scree Plot + Varianza Acumulada del bloque censal `INE_*` (57 cols → $k=5$ al umbral $\ge 80\%$ = `83,3 %`) + progresión paso a paso: Baseline Table 1 → `+ Solo INE-PCA` → `+ 5-Fold CV+ES+<=8%` → `Todo junto (XGBoost + 5 INE-PCs = 1.322.317 €)`.
 
 ---
 
@@ -124,16 +124,18 @@
 
 ---
 
-### Slide 8 — Análisis PCA Selectivo sobre el Bloque Censal `INE_*` ($\ge 80\%$ de Varianza)
-- **Visual:** Insertar **`figures/fig4_ine_pca_analysis.png`** (Panel a: Scree Plot con `%` por componente + línea de umbral 80 %; Panel b: Impacto económico).
-- **Por qué PCA Selectivo y NO PCA Global:**
-  - **PCA Global (194 → 20 PCs):** destruye los cortes eje-a-eje de los árboles (`Test AUC` cae a `0.6303`, beneficio se hunde a `763.700 €`, `-42 %`).
-  - **PCA Selectivo solo sobre las 57 columnas `INE_001..INE_057`:** Union Feature Selection solo retenía 1 columna censal (`INE_018`). Con el criterio estándar de **$\ge 80\%$ de varianza explicada acumulada**:
-    - `PC1 = 41,2 %` · `PC2 = 17,2 %` · `PC3 = 12,9 %` · `PC4 = 7,3 %` (acum. `78,7 % < 80 %`) → **`PC5 = 4,7 %` cruza el umbral (`83,3 %`)** ⇒ seleccionamos exactamente **`k = 5` componentes** (ajustados dentro de cada fold, 0 % leakage).
-- **Impacto económico real (`@8,0 %` / OOF `<= 8 %`):**
-  - **BalBag HGB (`19U + 5 INE-PCs`):** **`1.317.551 €`** (`OOF 7,9 %`, `+25.424 €` sobre BalBag sin PCA).
-  - **🏆 Nuevo pico económico — XGBoost (`20U + 5 INE-PCs`):** **`1.322.317 €`** al `8,0 %` (`1.313.019 €` en OOF `7,8 %` — **`36,0 %` del techo**, **`3,26×` baseline**, **`+89.654 €`** sobre Soriano 2024).
-- **Guion oral (45 s):** *"También probamos PCA: aplicarlo de forma global sobre las 194 variables es un error en árboles porque hunde el AUC a 0.630. En cambio, aplicarlo solo a las 57 columnas censales del INE —muy colineales entre sí— demuestra que con 4 componentes nos quedamos en 78,7 %, y al tomar k=5 cruzamos el umbral del 80 % llegando al 83,3 %. Inyectar esos 5 PCs eleva Balanced Bagging a 1,318M € y lleva a un único XGBoost hasta 1,322M € (+89.654 € sobre Soriano 2024)."*
+### Slide 8 — Progresión Paso a Paso: PCA en el Bloque Censal `INE_*` ($\ge 80\%$) + Optimización Completa
+- **Visual:** Insertar **`figures/fig4_ine_pca_analysis.png`** (Panel a: Scree Plot con `%` por componente + línea de umbral 80 %; Panel b: Escalera progresiva de mejora).
+- **Selección del umbral $\ge 80\%$ en las 57 columnas `INE_001..INE_057`:**
+  - `PC1 = 41,2 %` · `PC2 = 17,2 %` · `PC3 = 12,9 %` · `PC4 = 7,3 %` (acum. `78,7 % < 80 %`) → **`PC5 = 4,7 %` cruza el umbral (`83,3 %`)** ⇒ exactamente **`k = 5` componentes** (ajustados fold a fold, 0 % leakage).
+- **Comparativa progresiva paso a paso (Test $n = 15{,}486$):**
+  1. **Baseline sin tocar nada (XGBoost Single Split, `0.50`):** `1.185.968 €` (`AUC 0.7316`, `5,6 %` excl.).
+  2. **+ Solo PCA en `INE_*` (`k=5`, Single Split, `0.50`):** el ranking **sube** (`AUC 0.7320`), pero bajo el corte rígido `0.50` aún no se monetiza (`1.170.886 €`, `-15,1k €`).
+  3. **+ 5-Fold CV + Early Stopping + Umbral $\le 8\%$ (sin PCA):** salta **`+125,5k €`** hasta `1.311.458 €`.
+  4. **🏆 Todo junto — INE-PCA (`k=5`) + 5-Fold CV + ES + Umbral $\le 8\%$:**
+     - **BalBag HGB + 5 INE-PCs:** **`1.315.402 €`** (`1.317.551 €` en OOF `7,9 %`, `+129,4k €`).
+     - **XGBoost + 5 INE-PCs:** **`1.322.317 €`** (**`+136,3k €`** sobre el Baseline, **`36,0 %`** del techo, **`3,26×`** sin ML, **`+89.654 €`** sobre Soriano 2024).
+- **Guion oral (45 s):** *"Para medir con rigor qué aporta cada técnica, hicimos una comparativa progresiva: primero comprimimos las 57 columnas del INE exigiendo al menos un 80 % de varianza —con 4 componentes nos quedamos en 78,7 %, así que el umbral elige exactamente k=5 (83,3 %). Añadir solo esos 5 PCs sobre el modelo base sin tocar el corte 0.50 ya mejora el AUC (0.7320), pero no se convierte en dinero hasta que sumamos el 5-fold CV, el Early Stopping y el umbral del 8 %: ahí se produce la sinergia real y XGBoost salta +136.300 € hasta 1,322 millones."*
 
 ---
 
