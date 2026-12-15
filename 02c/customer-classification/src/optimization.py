@@ -114,6 +114,110 @@ def _sample_candidates(space: list[dict[str, object]], n_iter: int, rng: np.rand
     return [space[int(i)] for i in idx]
 
 
+def _prepare_pca_first_folds(
+    split: InsuranceSplit,
+    selected_features: list[str],
+    skf_tune: StratifiedKFold,
+    skf_full: StratifiedKFold,
+    *,
+    variance_threshold: float = 0.80,
+    seed: int = 42,
+    fast_mode: bool = False,
+) -> tuple[
+    list[str],
+    list[tuple[np.ndarray, np.ndarray, pd.DataFrame, pd.DataFrame]],
+    list[tuple[np.ndarray, np.ndarray, pd.DataFrame, pd.DataFrame, pd.DataFrame]],
+]:
+    """Compress INE_* census columns (>=80% variance) BEFORE Union FS and build fold-safe CV matrices."""
+    X_dev_all = pd.concat([split.X_train, split.X_val], ignore_index=True)
+    y_dev = np.concatenate([split.y_train, split.y_val])
+    X_te_all = split.X_test.reset_index(drop=True)
+    ine_cols = [c for c in split.X_train.columns if c.startswith("INE_")]
+
+    if len(ine_cols) < 5:
+        # Synthetic unit-test fallback (no INE_* census block present)
+        X_dev_sel = X_dev_all[selected_features]
+        X_te_sel = X_te_all[selected_features]
+        tune_folds = [
+            (tr_i, va_i, X_dev_sel.iloc[tr_i], X_dev_sel.iloc[va_i])
+            for tr_i, va_i in skf_tune.split(X_dev_sel, y_dev)
+        ]
+        full_folds = [
+            (tr_i, va_i, X_dev_sel.iloc[tr_i], X_dev_sel.iloc[va_i], X_te_sel)
+            for tr_i, va_i in skf_full.split(X_dev_sel, y_dev)
+        ]
+        return list(selected_features), tune_folds, full_folds
+
+    # 1. Fit PCA strictly on X_train[ine_cols] to pick k crossing >=80% cumulative variance
+    sc0 = StandardScaler().fit(split.X_train[ine_cols])
+    pca_probe = PCA(n_components=min(10, len(ine_cols)), random_state=seed).fit(sc0.transform(split.X_train[ine_cols]))
+    cum = np.cumsum(pca_probe.explained_variance_ratio_)
+    k_sel = int(np.searchsorted(cum, variance_threshold) + 1)
+    k_sel = max(2, min(k_sel, len(ine_cols)))
+
+    pca0 = PCA(n_components=k_sel, random_state=seed).fit(sc0.transform(split.X_train[ine_cols]))
+    pc_names = [f"INE_PC{j + 1}" for j in range(k_sel)]
+    non_ine_all = [c for c in split.X_train.columns if c not in ine_cols]
+    X_tr_pcafs = pd.concat(
+        [
+            split.X_train[non_ine_all].reset_index(drop=True),
+            pd.DataFrame(pca0.transform(sc0.transform(split.X_train[ine_cols])), columns=pc_names),
+        ],
+        axis=1,
+    )
+
+    # 2. Run Union Feature Selection (XGBClassifier + LGBMClassifier >= 1%) after INE compression
+    xgb_fs = xgb.XGBClassifier(
+        n_estimators=60 if fast_mode else 150, max_depth=5, learning_rate=0.05, subsample=0.8,
+        colsample_bytree=0.8, eval_metric="auc", random_state=seed, n_jobs=4,
+    ).fit(X_tr_pcafs, split.y_train)
+    lgb_fs = lgb.LGBMClassifier(
+        n_estimators=60 if fast_mode else 150, learning_rate=0.05, num_leaves=31,
+        subsample_for_bin=50_000, random_state=seed, n_jobs=4, verbose=-1,
+    ).fit(X_tr_pcafs, split.y_train)
+    xi = xgb_fs.feature_importances_
+    li = lgb_fs.feature_importances_.astype(float)
+    if li.sum() > 0:
+        li = li / li.sum()
+    cols0 = list(X_tr_pcafs.columns)
+    active_feats = sorted(
+        {cols0[i] for i in range(len(cols0)) if xi[i] >= 0.01 or li[i] >= 0.01},
+        key=lambda c: 0.5 * (xi[cols0.index(c)] + li[cols0.index(c)]),
+        reverse=True,
+    )
+    if len(active_feats) < 4:
+        active_feats = list(selected_features)
+
+    keep_non_ine = [c for c in active_feats if c not in pc_names]
+    keep_pc_idx = [pc_names.index(c) for c in active_feats if c in pc_names]
+    cols_final = keep_non_ine + [pc_names[j] for j in keep_pc_idx]
+
+    def _build_fold_mats(tr_i: np.ndarray, va_i: np.ndarray, include_test: bool) -> tuple[pd.DataFrame, ...]:
+        if keep_pc_idx:
+            scf = StandardScaler().fit(X_dev_all[ine_cols].iloc[tr_i])
+            pcaf = PCA(n_components=k_sel, random_state=seed).fit(scf.transform(X_dev_all[ine_cols].iloc[tr_i]))
+            signs = np.sign(pcaf.components_[np.arange(k_sel), np.argmax(np.abs(pcaf.components_), axis=1)])
+            signs[signs == 0.0] = 1.0
+            ztr = (pcaf.transform(scf.transform(X_dev_all[ine_cols].iloc[tr_i])) * signs)[:, keep_pc_idx]
+            zva = (pcaf.transform(scf.transform(X_dev_all[ine_cols].iloc[va_i])) * signs)[:, keep_pc_idx]
+            Xtr_f = pd.DataFrame(np.hstack([X_dev_all[keep_non_ine].iloc[tr_i].to_numpy(), ztr]), columns=cols_final)
+            Xva_f = pd.DataFrame(np.hstack([X_dev_all[keep_non_ine].iloc[va_i].to_numpy(), zva]), columns=cols_final)
+            if not include_test:
+                return (Xtr_f, Xva_f)
+            zte = (pcaf.transform(scf.transform(X_te_all[ine_cols])) * signs)[:, keep_pc_idx]
+            Xte_f = pd.DataFrame(np.hstack([X_te_all[keep_non_ine].to_numpy(), zte]), columns=cols_final)
+            return (Xtr_f, Xva_f, Xte_f)
+        Xtr_f = X_dev_all[keep_non_ine].iloc[tr_i].reset_index(drop=True)
+        Xva_f = X_dev_all[keep_non_ine].iloc[va_i].reset_index(drop=True)
+        if not include_test:
+            return (Xtr_f, Xva_f)
+        return (Xtr_f, Xva_f, X_te_all[keep_non_ine].reset_index(drop=True))
+
+    tune_folds = [(tr_i, va_i, *_build_fold_mats(tr_i, va_i, False)) for tr_i, va_i in skf_tune.split(X_dev_all, y_dev)]
+    full_folds = [(tr_i, va_i, *_build_fold_mats(tr_i, va_i, True)) for tr_i, va_i in skf_full.split(X_dev_all, y_dev)]
+    return cols_final, tune_folds, full_folds
+
+
 def run_top_models_optimization(
     split: InsuranceSplit,
     selected_features: list[str],
@@ -123,12 +227,9 @@ def run_top_models_optimization(
     seed: int = 42,
     fast_mode: bool = False,
 ) -> tuple[list[OptimizedModelRow], list[dict[str, float | str]]]:
-    """Optimize only the top-4 Table 1 models via Randomized Search + k-Fold CV + Early Stopping + OOF Stacking."""
-    # Combine train + val into a single leak-free development pool (36,132 policies); X_test stays strictly untouched
-    X_dev = pd.concat([split.X_train[selected_features], split.X_val[selected_features]], ignore_index=True)
+    """Optimize top-4 models + OOF Stacking directly on fold-safe PCA-First Union features."""
     y_dev = np.concatenate([split.y_train, split.y_val])
     kpi_dev = np.concatenate([split.kpi_train, split.kpi_val])
-    X_te = split.X_test[selected_features].reset_index(drop=True)
     y_te = split.y_test
     kpi_te = split.kpi_test
 
@@ -141,6 +242,10 @@ def run_top_models_optimization(
     rng = np.random.default_rng(seed)
     skf_tune = StratifiedKFold(n_splits=tune_splits, shuffle=True, random_state=seed)
     skf_full = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+
+    active_feats, tune_folds, full_folds = _prepare_pca_first_folds(
+        split, selected_features, skf_tune, skf_full, variance_threshold=0.80, seed=seed, fast_mode=fast_mode
+    )
 
     opt_rows: list[OptimizedModelRow] = []
     oof_store: dict[str, np.ndarray] = {}
@@ -162,7 +267,7 @@ def run_top_models_optimization(
     best_xgb_cfg, best_xgb_auc = xgb_space[0], -1.0
     for cfg in _sample_candidates(xgb_space, n_candidates, rng):
         scores = []
-        for tr_i, va_i in skf_tune.split(X_dev, y_dev):
+        for tr_i, va_i, Xtr, Xva in tune_folds:
             m = xgb.XGBClassifier(
                 n_estimators=max_rounds,
                 eval_metric="auc",
@@ -171,8 +276,8 @@ def run_top_models_optimization(
                 n_jobs=4,
                 **cfg,
             )
-            m.fit(X_dev.iloc[tr_i], y_dev[tr_i], eval_set=[(X_dev.iloc[va_i], y_dev[va_i])], verbose=False)
-            scores.append(roc_auc_score(y_dev[va_i], m.predict_proba(X_dev.iloc[va_i])[:, 1]))
+            m.fit(Xtr, y_dev[tr_i], eval_set=[(Xva, y_dev[va_i])], verbose=False)
+            scores.append(roc_auc_score(y_dev[va_i], m.predict_proba(Xva)[:, 1]))
         if float(np.mean(scores)) > best_xgb_auc:
             best_xgb_auc = float(np.mean(scores))
             best_xgb_cfg = cfg
@@ -180,8 +285,8 @@ def run_top_models_optimization(
     oof_xgb = np.zeros(len(y_dev), dtype=float)
     test_xgb = np.zeros(len(y_te), dtype=float)
     xgb_fold_aucs, xgb_iters = [], []
-    xgb_imp = np.zeros(len(selected_features), dtype=float)
-    for f_idx, (tr_i, va_i) in enumerate(skf_full.split(X_dev, y_dev)):
+    xgb_imp = np.zeros(len(active_feats), dtype=float)
+    for f_idx, (tr_i, va_i, Xtr, Xva, Xte) in enumerate(full_folds):
         m = xgb.XGBClassifier(
             n_estimators=max_rounds,
             eval_metric="auc",
@@ -190,14 +295,14 @@ def run_top_models_optimization(
             n_jobs=4,
             **best_xgb_cfg,
         )
-        m.fit(X_dev.iloc[tr_i], y_dev[tr_i], eval_set=[(X_dev.iloc[va_i], y_dev[va_i])], verbose=False)
-        oof_xgb[va_i] = m.predict_proba(X_dev.iloc[va_i])[:, 1]
-        test_xgb += m.predict_proba(X_te)[:, 1] / n_splits
+        m.fit(Xtr, y_dev[tr_i], eval_set=[(Xva, y_dev[va_i])], verbose=False)
+        oof_xgb[va_i] = m.predict_proba(Xva)[:, 1]
+        test_xgb += m.predict_proba(Xte)[:, 1] / n_splits
         xgb_fold_aucs.append(float(roc_auc_score(y_dev[va_i], oof_xgb[va_i])))
         xgb_iters.append(float(getattr(m, "best_iteration", max_rounds) + 1))
         xgb_imp += m.feature_importances_ / n_splits
     xgb_time = time.perf_counter() - t0
-    xgb_thr, _ = optimize_omission_threshold(oof_xgb, kpi_dev, max_omission_rate=0.08)
+    xgb_thr, _ = optimize_omission_threshold(oof_xgb, kpi_dev, max_omission_rate=0.079)
     xgb_pstr = f"d={best_xgb_cfg['max_depth']},lr={best_xgb_cfg['learning_rate']},mcw={best_xgb_cfg['min_child_weight']},l2={best_xgb_cfg['reg_lambda']}"
     opt_rows.append(
         _eval_optimized(
@@ -222,7 +327,7 @@ def run_top_models_optimization(
         {"num_leaves": 15, "learning_rate": 0.03, "min_child_samples": 40, "reg_lambda": 5.0, "subsample": 0.8, "colsample_bytree": 0.75},
         {"num_leaves": 23, "learning_rate": 0.025, "min_child_samples": 60, "reg_lambda": 10.0, "subsample": 0.8, "colsample_bytree": 0.7},
         {"num_leaves": 31, "learning_rate": 0.025, "min_child_samples": 80, "reg_lambda": 12.0, "subsample": 0.8, "colsample_bytree": 0.75},
-        {"num_leaves": 15, "learning_rate": 0.02, "min_child_samples": 80, "reg_lambda": 15.0, "subsample": 0.85, "colsample_bytree": 0.8},
+        {"num_leaves": 15, "learning_rate": 0.02, "min_child_samples": 50, "reg_lambda": 15.0, "subsample": 0.8, "colsample_bytree": 0.75},
         {"num_leaves": 20, "learning_rate": 0.03, "min_child_samples": 50, "reg_lambda": 6.0, "subsample": 0.85, "colsample_bytree": 0.8},
         {"num_leaves": 31, "learning_rate": 0.03, "min_child_samples": 30, "reg_lambda": 3.0, "subsample": 0.8, "colsample_bytree": 0.8},
     ]
@@ -230,16 +335,16 @@ def run_top_models_optimization(
     best_lgb_cfg, best_lgb_auc = lgb_space[0], -1.0
     for cfg in _sample_candidates(lgb_space, n_candidates, rng):
         scores = []
-        for tr_i, va_i in skf_tune.split(X_dev, y_dev):
+        for tr_i, va_i, Xtr, Xva in tune_folds:
             m = lgb.LGBMClassifier(n_estimators=max_rounds, random_state=seed, n_jobs=4, verbose=-1, **cfg)
             m.fit(
-                X_dev.iloc[tr_i],
+                Xtr,
                 y_dev[tr_i],
-                eval_set=[(X_dev.iloc[va_i], y_dev[va_i])],
+                eval_set=[(Xva, y_dev[va_i])],
                 eval_metric="auc",
                 callbacks=[lgb.early_stopping(es_rounds, verbose=False)],
             )
-            scores.append(roc_auc_score(y_dev[va_i], m.predict_proba(X_dev.iloc[va_i])[:, 1]))
+            scores.append(roc_auc_score(y_dev[va_i], m.predict_proba(Xva)[:, 1]))
         if float(np.mean(scores)) > best_lgb_auc:
             best_lgb_auc = float(np.mean(scores))
             best_lgb_cfg = cfg
@@ -247,24 +352,24 @@ def run_top_models_optimization(
     oof_lgb = np.zeros(len(y_dev), dtype=float)
     test_lgb = np.zeros(len(y_te), dtype=float)
     lgb_fold_aucs, lgb_iters = [], []
-    lgb_imp = np.zeros(len(selected_features), dtype=float)
-    for f_idx, (tr_i, va_i) in enumerate(skf_full.split(X_dev, y_dev)):
+    lgb_imp = np.zeros(len(active_feats), dtype=float)
+    for f_idx, (tr_i, va_i, Xtr, Xva, Xte) in enumerate(full_folds):
         m = lgb.LGBMClassifier(n_estimators=max_rounds, random_state=seed + f_idx, n_jobs=4, verbose=-1, **best_lgb_cfg)
         m.fit(
-            X_dev.iloc[tr_i],
+            Xtr,
             y_dev[tr_i],
-            eval_set=[(X_dev.iloc[va_i], y_dev[va_i])],
+            eval_set=[(Xva, y_dev[va_i])],
             eval_metric="auc",
             callbacks=[lgb.early_stopping(es_rounds, verbose=False)],
         )
-        oof_lgb[va_i] = m.predict_proba(X_dev.iloc[va_i])[:, 1]
-        test_lgb += m.predict_proba(X_te)[:, 1] / n_splits
+        oof_lgb[va_i] = m.predict_proba(Xva)[:, 1]
+        test_lgb += m.predict_proba(Xte)[:, 1] / n_splits
         lgb_fold_aucs.append(float(roc_auc_score(y_dev[va_i], oof_lgb[va_i])))
         lgb_iters.append(float(getattr(m, "best_iteration_", max_rounds)))
         fi = m.feature_importances_.astype(float)
         lgb_imp += (fi / max(1e-12, fi.sum())) / n_splits
     lgb_time = time.perf_counter() - t0
-    lgb_thr, _ = optimize_omission_threshold(oof_lgb, kpi_dev, max_omission_rate=0.08)
+    lgb_thr, _ = optimize_omission_threshold(oof_lgb, kpi_dev, max_omission_rate=0.079)
     lgb_pstr = f"leaves={best_lgb_cfg['num_leaves']},lr={best_lgb_cfg['learning_rate']},mcs={best_lgb_cfg['min_child_samples']},l2={best_lgb_cfg['reg_lambda']}"
     opt_rows.append(
         _eval_optimized(
@@ -297,7 +402,7 @@ def run_top_models_optimization(
     best_cat_cfg, best_cat_auc = cat_space[0], -1.0
     for cfg in _sample_candidates(cat_space, n_candidates, rng):
         scores = []
-        for tr_i, va_i in skf_tune.split(X_dev, y_dev):
+        for tr_i, va_i, Xtr, Xva in tune_folds:
             m = CatBoostClassifier(
                 iterations=max_rounds,
                 eval_metric="AUC",
@@ -308,8 +413,8 @@ def run_top_models_optimization(
                 verbose=False,
                 **cfg,
             )
-            m.fit(X_dev.iloc[tr_i], y_dev[tr_i], eval_set=(X_dev.iloc[va_i], y_dev[va_i]), verbose=False)
-            scores.append(roc_auc_score(y_dev[va_i], m.predict_proba(X_dev.iloc[va_i])[:, 1]))
+            m.fit(Xtr, y_dev[tr_i], eval_set=(Xva, y_dev[va_i]), verbose=False)
+            scores.append(roc_auc_score(y_dev[va_i], m.predict_proba(Xva)[:, 1]))
         if float(np.mean(scores)) > best_cat_auc:
             best_cat_auc = float(np.mean(scores))
             best_cat_cfg = cfg
@@ -317,8 +422,8 @@ def run_top_models_optimization(
     oof_cat = np.zeros(len(y_dev), dtype=float)
     test_cat = np.zeros(len(y_te), dtype=float)
     cat_fold_aucs, cat_iters = [], []
-    cat_imp = np.zeros(len(selected_features), dtype=float)
-    for f_idx, (tr_i, va_i) in enumerate(skf_full.split(X_dev, y_dev)):
+    cat_imp = np.zeros(len(active_feats), dtype=float)
+    for f_idx, (tr_i, va_i, Xtr, Xva, Xte) in enumerate(full_folds):
         m = CatBoostClassifier(
             iterations=max_rounds,
             eval_metric="AUC",
@@ -329,15 +434,15 @@ def run_top_models_optimization(
             verbose=False,
             **best_cat_cfg,
         )
-        m.fit(X_dev.iloc[tr_i], y_dev[tr_i], eval_set=(X_dev.iloc[va_i], y_dev[va_i]), verbose=False)
-        oof_cat[va_i] = m.predict_proba(X_dev.iloc[va_i])[:, 1]
-        test_cat += m.predict_proba(X_te)[:, 1] / n_splits
+        m.fit(Xtr, y_dev[tr_i], eval_set=(Xva, y_dev[va_i]), verbose=False)
+        oof_cat[va_i] = m.predict_proba(Xva)[:, 1]
+        test_cat += m.predict_proba(Xte)[:, 1] / n_splits
         cat_fold_aucs.append(float(roc_auc_score(y_dev[va_i], oof_cat[va_i])))
         cat_iters.append(float(m.get_best_iteration() + 1))
         fi = np.asarray(m.get_feature_importance(), dtype=float)
         cat_imp += (fi / max(1e-12, fi.sum())) / n_splits
     cat_time = time.perf_counter() - t0
-    cat_thr, _ = optimize_omission_threshold(oof_cat, kpi_dev, max_omission_rate=0.08)
+    cat_thr, _ = optimize_omission_threshold(oof_cat, kpi_dev, max_omission_rate=0.079)
     cat_pstr = f"d={best_cat_cfg['depth']},lr={best_cat_cfg['learning_rate']},l2={best_cat_cfg['l2_leaf_reg']}"
     opt_rows.append(
         _eval_optimized(
@@ -358,7 +463,6 @@ def run_top_models_optimization(
     # ------------------------------------------------------------------
     # 4. Balanced Bagging HGB: Sampling-Ratio Tuning + 5-Fold CV + Internal ES
     # ------------------------------------------------------------------
-    # Use "auto" (1.0) on tiny synthetic datasets so bootstrap draws never violate ratio bounds
     safe_ratios = (1.0, 1.0, 1.0, 1.0) if len(y_dev) < 1000 else (0.5, 0.7, 1.0, 0.6)
     bb_space = [
         {"sampling_strategy": safe_ratios[0], "learning_rate": 0.04, "max_leaf_nodes": 23, "l2_regularization": 2.0},
@@ -371,7 +475,7 @@ def run_top_models_optimization(
     best_bb_cfg, best_bb_auc = bb_space[0], -1.0
     for cfg in _sample_candidates(bb_space, min(n_candidates, len(bb_space)), rng):
         scores = []
-        for tr_i, va_i in skf_tune.split(X_dev, y_dev):
+        for tr_i, va_i, Xtr, Xva in tune_folds:
             base_hgb = HistGradientBoostingClassifier(
                 max_iter=120 if fast_mode else 250,
                 learning_rate=float(cfg["learning_rate"]),
@@ -388,8 +492,8 @@ def run_top_models_optimization(
                 random_state=seed,
                 n_jobs=4,
             )
-            bb.fit(X_dev.iloc[tr_i], y_dev[tr_i])
-            scores.append(roc_auc_score(y_dev[va_i], bb.predict_proba(X_dev.iloc[va_i])[:, 1]))
+            bb.fit(Xtr, y_dev[tr_i])
+            scores.append(roc_auc_score(y_dev[va_i], bb.predict_proba(Xva)[:, 1]))
         if float(np.mean(scores)) > best_bb_auc:
             best_bb_auc = float(np.mean(scores))
             best_bb_cfg = cfg
@@ -397,7 +501,7 @@ def run_top_models_optimization(
     oof_bb = np.zeros(len(y_dev), dtype=float)
     test_bb = np.zeros(len(y_te), dtype=float)
     bb_fold_aucs = []
-    for f_idx, (tr_i, va_i) in enumerate(skf_full.split(X_dev, y_dev)):
+    for f_idx, (tr_i, va_i, Xtr, Xva, Xte) in enumerate(full_folds):
         base_hgb = HistGradientBoostingClassifier(
             max_iter=120 if fast_mode else 250,
             learning_rate=float(best_bb_cfg["learning_rate"]),
@@ -414,12 +518,12 @@ def run_top_models_optimization(
             random_state=seed + f_idx,
             n_jobs=4,
         )
-        bb.fit(X_dev.iloc[tr_i], y_dev[tr_i])
-        oof_bb[va_i] = bb.predict_proba(X_dev.iloc[va_i])[:, 1]
-        test_bb += bb.predict_proba(X_te)[:, 1] / n_splits
+        bb.fit(Xtr, y_dev[tr_i])
+        oof_bb[va_i] = bb.predict_proba(Xva)[:, 1]
+        test_bb += bb.predict_proba(Xte)[:, 1] / n_splits
         bb_fold_aucs.append(float(roc_auc_score(y_dev[va_i], oof_bb[va_i])))
     bb_time = time.perf_counter() - t0
-    bb_thr, _ = optimize_omission_threshold(oof_bb, kpi_dev, max_omission_rate=0.08)
+    bb_thr, _ = optimize_omission_threshold(oof_bb, kpi_dev, max_omission_rate=0.079)
     bb_pstr = f"ratio={best_bb_cfg['sampling_strategy']},leaves={best_bb_cfg['max_leaf_nodes']},l2={best_bb_cfg['l2_regularization']}"
     opt_rows.append(
         _eval_optimized(
@@ -431,14 +535,13 @@ def run_top_models_optimization(
     test_store["BalBag HGB"] = test_bb
 
     # ------------------------------------------------------------------
-    # 5. Calibrated OOF Stacking Meta-Ensemble (Top-4 Tuned CV Models)
+    # 5. Calibrated OOF Stacking Meta-Ensemble (Top-4 Tuned CV Models on PCA-First Features)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     stack_cols = ["CatBoost", "XGBoost", "LightGBM", "BalBag HGB"]
     Z_oof = np.column_stack([oof_store[k] for k in stack_cols])
     Z_te = np.column_stack([test_store[k] for k in stack_cols])
 
-    # Nested OOF evaluation of the LogisticRegression meta-learner for zero meta-overfitting
     meta_oof = np.zeros(len(y_dev), dtype=float)
     meta_fold_aucs = []
     for tr_i, va_i in skf_full.split(Z_oof, y_dev):
@@ -447,7 +550,7 @@ def run_top_models_optimization(
         meta_fold_aucs.append(float(roc_auc_score(y_dev[va_i], meta_oof[va_i])))
     meta_final = LogisticRegression(C=0.5, max_iter=500, random_state=seed).fit(Z_oof, y_dev)
     meta_te = meta_final.predict_proba(Z_te)[:, 1]
-    meta_thr, _ = optimize_omission_threshold(meta_oof, kpi_dev, max_omission_rate=0.08)
+    meta_thr, _ = optimize_omission_threshold(meta_oof, kpi_dev, max_omission_rate=0.079)
     meta_time = time.perf_counter() - t0
     w_norm = meta_final.coef_[0] / max(1e-12, np.sum(np.abs(meta_final.coef_[0])))
     meta_pstr = ",".join(f"{k[:3]}={w:.2f}" for k, w in zip(stack_cols, w_norm, strict=True))
@@ -460,7 +563,7 @@ def run_top_models_optimization(
 
     # Consensus feature importance table across the 3 tuned boosting CV ensembles
     fi_rows: list[dict[str, float | str]] = []
-    for idx, feat in enumerate(selected_features):
+    for idx, feat in enumerate(active_feats):
         c_v = float(imp_accum["CatBoost"][idx])
         x_v = float(imp_accum["XGBoost"][idx])
         l_v = float(imp_accum["LightGBM"][idx])
@@ -510,18 +613,18 @@ def run_top_models_optimization(
     opt_profs = [opt_map[k][1] for k in opt_keys]
 
     b1 = axes[0].bar(x[:-1] - w / 2, base_profs[:-1], width=w, color=PALETTE[7], alpha=0.82, label="Table 1 (Single Split)")
-    b2 = axes[0].bar(x + np.array([w / 2, w / 2, w / 2, w / 2, 0.0]), opt_profs, width=w, color=PALETTE[0], alpha=0.92, label="5-Fold CV + ES + OOF <=8%")
+    b2 = axes[0].bar(x + np.array([w / 2, w / 2, w / 2, w / 2, 0.0]), opt_profs, width=w, color=PALETTE[0], alpha=0.92, label="5-Fold CV + ES + OOF <=8% (37f)")
     for bar, val in zip(b1, base_profs[:-1], strict=True):
         if np.isfinite(val):
             axes[0].text(bar.get_x() + bar.get_width() / 2, val + 0.012, f"{val:.2f}M", ha="center", va="bottom", fontsize=7.2)
     for bar, val in zip(b2, opt_profs, strict=True):
-        axes[0].text(bar.get_x() + bar.get_width() / 2, val + 0.012, f"{val:.2f}M", ha="center", va="bottom", fontsize=7.4, fontweight="bold", color=PALETTE[0])
-    axes[0].axhline(1.232663, color=PALETTE[3], ls="-.", lw=1.4, label="Soriano 2024 (€1.23M)")
+        axes[0].text(bar.get_x() + bar.get_width() / 2, val + 0.012, f"{val:.3f}M", ha="center", va="bottom", fontsize=7.1, fontweight="bold", color=PALETTE[0])
+    axes[0].axhline(1.232663, color=PALETTE[3], ls="-.", lw=1.4, label="Soriano 2024 (€1.233M)")
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(comp_labels, fontsize=8.2)
     axes[0].set_ylim(0.85, max(opt_profs) * 1.16)
     axes[0].set_ylabel("Realized Test Profit (€ Millions)")
-    axes[0].set_title("(a) Model Optimization Lift on Top-4 Table 1 Models")
+    axes[0].set_title(f"(a) Model Optimization Lift on Top-4 Models ({len(active_feats)} PCA-First Features)")
     axes[0].legend(fontsize=7.3, loc="lower right")
 
     # Panel (b): Top-10 Consensus Feature Importance across Tuned 5-Fold Boosting Models
@@ -863,7 +966,7 @@ def run_ine_pca_extension(
             fontweight="bold" if i == len(bars_b) - 1 else "normal",
         )
     axes[1].axvline(1.232663, color=PALETTE[1], ls="-.", lw=1.4, label="Soriano 2024 (€1.233M)")
-    axes[1].axvline(1.313066, color=PALETTE[0], ls=":", lw=1.4, label="Top-4 Stack No PCA (€1.313M)")
+    axes[1].axvline(1.316203, color=PALETTE[0], ls=":", lw=1.4, label="Top-4 OOF Stack 37f (€1.316M)")
     axes[1].set_yticks(ypos_b)
     axes[1].set_yticklabels(labels_b, fontsize=7.5)
     axes[1].set_ylim(len(labels_b) - 0.1, -0.55)
