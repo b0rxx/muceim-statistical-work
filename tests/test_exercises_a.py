@@ -106,7 +106,7 @@ def test_topic_02c_customer_classification_pipeline(tmp_path: Path) -> None:
     feats = mod.select_union_features(split, min_importance=0.05, seed=42)
     assert len(feats) >= 2
     rows = mod.run_customer_classification_benchmark(split, feats, tmp_path, seed=42, fast_mode=True)
-    assert len(rows) == 13
+    assert len(rows) == 12
     assert (tmp_path / "fig1_profit_and_roc.png").exists()
     assert (tmp_path / "fig2_omission_profit_curve.png").exists()
 

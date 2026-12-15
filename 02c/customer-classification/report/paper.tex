@@ -7,7 +7,7 @@
   {Project 02c (Act.\ 7, p.\ 16 + Optional Solly 2026 + Top-4 Optimization \& INE-PCA) --- Block A1}
   {Balancing Risk and Profit in Auto Insurance: Multi-Model Benchmark, Selective k-Fold Model Optimization, and Census-Block PCA}
   {02c/customer-classification/}
-  {Predicting whether a pseudo-new auto-insurance applicant will generate positive or negative lifetime profit is an imbalanced, heavy-tailed classification problem with limited prior history. Replicating and extending Soriano-Gonzalez et al.\ (2024) on \texttt{BBDD\_\allowbreak{}V7\_\allowbreak{}SINCO\_\allowbreak{}SoftImputer.csv} ($51{,}618$ SINCO-verified policies; $19.2\%$ loss rate; baseline accept-all test profit $\text{EUR }406{,}006$ vs.\ ceiling $\text{EUR }3{,}674{,}846$), we build a zero-leakage SOLID pipeline combining Union Feature Selection ($20$ features), nine core classifiers, four Solly et al.\ (2026) omission-constrained ($\le 8\%$) extensions, selective \textbf{Model Optimization} on the top-4 Table~1 performers, and a progressive \textbf{INE-Block PCA} ablation on the 57-column \texttt{INE\_*} census block. On single-split Table~1, CatBoost ES attains $\text{Test AUC}=0.7319$ ($0.94$~s) and Balanced Bagging HGB ($\le 8\%$) reaches $\text{EUR }1{,}278{,}552$ ($3.15\times$ baseline). Applying Randomized Search, 5-Fold Stratified CV with Early Stopping, OOF $\le 8\%$ thresholding ($36{,}132$ policies), and Top-4 OOF Stacking lifts every top learner above $\text{EUR }1.29\text{M}$, peaking at $\text{Test AUC}=0.7332$ and $\text{EUR }1{,}313{,}066$ ($3.23\times$ baseline). Finally, compressing the 57 collinear \texttt{INE\_*} columns at $\ge 80\%$ cumulative variance selects $k=5$ components ($83.3\%$ variance) and unlocks full synergy with 5-Fold CV + ES + $\le 8\%$ thresholding, pushing \textbf{XGBoost (20U+5 INE-PCs)} to \textbf{$\text{EUR }1{,}322{,}317$} ($36.0\%$ of max, $3.26\times$ baseline, $+\text{EUR }89{,}654$ above Soriano~2024).}
+  {Predicting whether a pseudo-new auto-insurance applicant will generate positive or negative lifetime profit is an imbalanced, heavy-tailed classification problem with limited prior history. Replicating and extending Soriano-Gonzalez et al.\ (2024) on \texttt{BBDD\_\allowbreak{}V7\_\allowbreak{}SINCO\_\allowbreak{}SoftImputer.csv} ($51{,}618$ SINCO-verified policies; $19.2\%$ loss rate; baseline accept-all test profit $\text{EUR }406{,}006$ vs.\ ceiling $\text{EUR }3{,}674{,}846$), we build a zero-leakage SOLID pipeline combining Union Feature Selection ($20$ features), nine core classifiers, three Solly et al.\ (2026) omission-constrained ($\le 8\%$) balanced-ensemble extensions, selective \textbf{Model Optimization} on the top-4 Table~1 performers, and a progressive \textbf{INE-Block PCA} ablation on the 57-column \texttt{INE\_*} census block. On single-split Table~1, CatBoost ES attains $\text{Test AUC}=0.7319$ ($0.94$~s) and Balanced Bagging HGB ($\le 8\%$) reaches $\text{EUR }1{,}278{,}552$ ($3.15\times$ baseline). Applying Randomized Search, 5-Fold Stratified CV with Early Stopping, OOF $\le 8\%$ thresholding ($36{,}132$ policies), and Top-4 OOF Stacking lifts every top learner above $\text{EUR }1.29\text{M}$, peaking at $\text{Test AUC}=0.7332$ and $\text{EUR }1{,}313{,}066$ ($3.23\times$ baseline). Finally, compressing the 57 collinear \texttt{INE\_*} columns at $\ge 80\%$ cumulative variance selects $k=5$ components ($83.3\%$ variance) and unlocks full synergy with 5-Fold CV + ES + $\le 8\%$ thresholding, pushing \textbf{XGBoost (20U+5 INE-PCs)} to \textbf{$\text{EUR }1{,}322{,}317$} ($36.0\%$ of max, $3.26\times$ baseline, $+\text{EUR }89{,}654$ above Soriano~2024).}
   {auto insurance; customer classification; gradient boosting; 5-fold CV; early stopping; OOF stacking; selective INE PCA}
 
 \section{Business Problem and Zero-Leakage Preprocessing}
@@ -25,7 +25,7 @@ From $116{,}934$ raw records ($200$ columns), our pipeline (\texttt{02c/\allowbr
 
 Table~\ref{tab:bench} and Figure~\ref{fig:bench} evaluate nine core classifiers ($0.50$ cutoff) against Soriano et al.~\cite{soriano2024}, followed by the Optional Activity (Solly et al.~\cite{solly2026}) optimizing validation profit under a commercial $\le 8\%$ omission cap:
 $r^* = \arg\max_{r \in [0.01, 0.08]} \sum_{i \in \mathcal{V}} \text{AAP}_i \cdot \mathbb{I}[\hat{p}_i < Q_{1-r}(\hat{p}_{\mathcal{V}})]$.
-Gradient boosting dominates classical and bagging models ($\text{Test AUC}=0.7303$--$0.7319$ vs.\ Soriano's $0.7200$) while training $10\times$--$30\times$ faster ($0.31$--$0.94$~s). Under the $\le 8\%$ constraint, \textbf{Balanced Bagging HGB} reaches $\text{EUR }1{,}278{,}552$ ($34.8\%$ of max, $+\text{EUR }45{,}889$ above~\cite{soriano2024}) and CatBoost ES rises $+9.4\%$ to $\text{EUR }1{,}255{,}167$, both outperforming a Tabular MLP ($\text{AUC}=0.7090$, $\text{EUR }1{,}093{,}299$).
+Gradient boosting dominates classical and bagging models ($\text{Test AUC}=0.7303$--$0.7319$ vs.\ Soriano's $0.7200$) while training $10\times$--$30\times$ faster ($0.31$--$0.94$~s). Under the $\le 8\%$ constraint, \textbf{Balanced Bagging HGB} reaches $\text{EUR }1{,}278{,}552$ ($34.8\%$ of max, $+\text{EUR }45{,}889$ above~\cite{soriano2024}) and CatBoost ES rises $+9.4\%$ to $\text{EUR }1{,}255{,}167$, both outperforming Balanced Random Forest ($\text{AUC}=0.7232$, $\text{EUR }1{,}068{,}646$).
 
 \begin{table}[htbp]
   \centering
@@ -48,9 +48,9 @@ Gradient boosting dominates classical and bagging models ($\text{Test AUC}=0.730
     \textit{Lit.\ Ref.: Soriano et al.\ (2024) XGB ES} & \textit{0.7420} & \textit{0.7200} & --- & \textit{6.5} & \textit{1,232,663} & \textit{33.5} & \textit{10.0} \\
     \midrule
     CatBoost ES ($\le 8\%$ omis., Opt.) & \textbf{0.7463} & \textbf{0.7319} & 0.469 & 7.1 & 1,255,167 & 34.2 & 0.94 \\
-    Balanced RF / Tabular MLP ($\le 8\%$, Opt.) & 0.703--0.733 & 0.709--0.723 & 0.430--0.452 & 7.2--7.3 & 1,069k--1,093k & 29.1--29.8 & 1.25--2.40 \\
+    Balanced Random Forest ($\le 8\%$, Opt.) & 0.7333 & 0.7232 & 0.452 & 7.2 & 1,068,646 & 29.1 & 1.25 \\
     \textbf{Balanced Bagging HGB ($\le 8\%$, Opt.)} & 0.7428 & 0.7315 & 0.469 & 7.1 & \textbf{1,278,552} & \textbf{34.8} & 3.63 \\
-    \textit{Lit.\ Ref.: Solly et al.\ (2026) BalBag / Transf.} & --- & \textit{0.71--0.90} & --- & \textit{$\le 8.0$} & \textit{1.38M--1.46M} & \textit{37.5--39.7} & \textit{40.6--250} \\
+    \textit{Lit.\ Ref.: Solly et al.\ (2026) BalBag} & --- & \textit{0.9000} & --- & \textit{$\le 8.0$} & \textit{1,459,411} & \textit{39.7} & \textit{40.6} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -58,7 +58,7 @@ Gradient boosting dominates classical and bagging models ($\text{Test AUC}=0.730
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.78\linewidth]{../figures/fig1_profit_and_roc.png}
-  \caption{(a) Single-split test profit across all 13 models vs.\ Soriano~(2024) and Solly~(2026); (b) test ROC curves ($n=15{,}486$).}
+  \caption{(a) Single-split test profit across all 12 models vs.\ Soriano~(2024) and Solly~(2026); (b) test ROC curves ($n=15{,}486$).}
   \label{fig:bench}
 \end{figure}
 

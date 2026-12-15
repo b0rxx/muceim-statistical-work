@@ -32,7 +32,6 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import GaussianNB
-from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
@@ -343,7 +342,7 @@ def run_customer_classification_benchmark(
     fpr, tpr, _ = roc_curve(split.y_test, te_p)
     roc_curves["CatBoost ES"] = (fpr, tpr, cat_row.test_auc)
 
-    # 3. Optional Activity (Solly et al. 2026): Balanced Ensembles + Neural Tabular + <=8% Omission Profit Tuning
+    # 3. Optional Activity (Solly et al. 2026): Balanced Ensembles + <=8% Omission Profit Tuning
     opt_models: list[tuple[str, object]] = [
         (
             "Balanced RF (<=8% omis.)",
@@ -363,26 +362,6 @@ def run_customer_classification_benchmark(
                 n_estimators=10 if fast_mode else 20,
                 random_state=seed,
                 n_jobs=4,
-            ),
-        ),
-        (
-            "Tabular MLP (<=8% omis.)",
-            Pipeline(
-                [
-                    ("scaler", StandardScaler()),
-                    (
-                        "mlp",
-                        MLPClassifier(
-                            hidden_layer_sizes=(128, 64),
-                            alpha=1e-3,
-                            batch_size=256,
-                            max_iter=30 if fast_mode else 60,
-                            early_stopping=True,
-                            n_iter_no_change=6,
-                            random_state=seed,
-                        ),
-                    ),
-                ]
             ),
         ),
     ]
@@ -417,7 +396,7 @@ def run_customer_classification_benchmark(
         row = _score_predictions(name, "Optional (Solly 2026)", val_p, te_p, split, fit_t, pred_t, threshold=thr)
         rows.append(row)
         profit_curve_probas[name] = te_p
-        if "Balanced Bagging" in name or "MLP" in name:
+        if "Balanced Bagging" in name or "Balanced RF" in name:
             fpr, tpr, _ = roc_curve(split.y_test, te_p)
             roc_curves[name.split(" (")[0]] = (fpr, tpr, row.test_auc)
 

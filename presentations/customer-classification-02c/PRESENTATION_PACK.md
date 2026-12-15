@@ -7,7 +7,7 @@
 > - **Solly, F. L., Soriano-Gonzalez, R., Juan, A. A., & Guerrero, A. (2026).** *Advanced Insurance Risk Modeling for Pseudo-New Customers Using Balanced Ensembles and Transformer Architectures.* **Risks**, 14(4), 91. `https://doi.org/10.3390/risks14040091`
 >
 > **Figuras 300 DPI listas para insertar (en `figures/` de esta misma carpeta):**
-> 1. `figures/fig1_profit_and_roc.png` — Beneficio en test (€M) de los 13 modelos base + curvas ROC ($n = 15{,}486$).
+> 1. `figures/fig1_profit_and_roc.png` — Beneficio en test (€M) de los 12 modelos base + curvas ROC ($n = 15{,}486$).
 > 2. `figures/fig2_omission_profit_curve.png` — Sensibilidad del beneficio real frente a la tasa de omisión de clientes (0 % a 16 %, corte Solly en 8 %).
 > 3. `figures/fig3_model_optimization.png` — Salto "Antes vs. Después" al aplicar Model Optimization (RandomizedSearch + 5-Fold CV + Early Stopping + OOF Stacking) a los Top-4 de Table 1 + Top-10 variables de riesgo consensuadas.
 > 4. `figures/fig4_ine_pca_analysis.png` — Scree Plot + Varianza Acumulada del bloque censal `INE_*` (57 cols → $k=5$ al umbral $\ge 80\%$ = `83,3 %`) + progresión paso a paso: Baseline Table 1 → `+ Solo INE-PCA` → `+ 5-Fold CV+ES+<=8%` → `Todo junto (XGBoost + 5 INE-PCs = 1.322.317 €)`.
@@ -82,10 +82,10 @@
   - **El límite de `p >= 0.50`:** No respeta la asimetría financiera ni los objetivos comerciales.
   - **Optimización restringida en validación (Solly 2026):** Maximizar el beneficio esperado rechazando como máximo el **8 %** de los solicitantes:
     $$r^* = \arg\max_{r \in [0.01, 0.08]} \sum_{i \in \mathcal{V}} \text{AAP}_i \cdot \mathbb{I}\!\left[\hat{p}_i < Q_{1-r}(\hat{p}_{\mathcal{V}})\right]$$
-  - **4 arquitecturas avanzadas evaluadas (split único):**
+  - **3 arquitecturas avanzadas evaluadas (split único):**
     - **CatBoost ES ($\le 8\%$):** sube de `1.147.302 €` → **`1.255.167 €`** (`+9,4 %`, 7,1 % excl.).
     - **Balanced Bagging HGB ($\le 8\%$):** **`1.278.552 €`** (`34,8 %` máx., **`3,15×`** baseline, **`+45.889 €`** sobre Soriano 2024).
-    - **Balanced RF (`1.068.646 €`)** y **Tabular MLP (`1.093.299 €`, AUC `0.709`)** rinden por debajo de los ensembles de boosting balanceados (exactamente como concluye Solly 2026).
+    - **Balanced RF ($\le 8\%$):** `1.068.646 €` (`AUC 0.7232`, por debajo de los ensembles de boosting balanceados).
 - **Visual:** Insertar **`figures/fig2_omission_profit_curve.png`**.
 - **Guion oral (45 s):** *"Siguiendo Solly et al. (2026), en vez de usar el corte fijo 0.50 optimizamos el umbral bajo el límite comercial de no rechazar más del 8 % de clientes. Solo con alinear el corte al negocio, CatBoost sube casi un 10 % en beneficio y Balanced Bagging HGB alcanza 1,28 millones, superando ya a Soriano 2024 en 45.889 €."*
 
@@ -200,8 +200,8 @@
    - **R:** *"Porque las predicciones de XGBoost, LightGBM y CatBoost están muy correlacionadas (colinealidad entre GBDTs). La regresión logística regularizada reparte el peso principal entre los tres modelos con mayor diversidad complementaria: CatBoost (`0.33`, árboles simétricos), LightGBM (`0.30`, crecimiento leaf-wise) y Balanced Bagging HGB (`0.28`, submuestreo balanceado)."*
 4. **P: ¿Qué pasa si la aseguradora decide rechazar el 12 % o 15 % de clientes en vez del 8 %?**
    - **R:** *"En nuestra gráfica `fig2_omission_profit_curve.png` se ve que el beneficio sigue subiendo hasta ~14–16 %, pero con rendimientos decrecientes y a costa de perder cuota de mercado. Por eso Solly et al. (2026) fijan el 8 % como compromiso operativo entre rentabilidad y crecimiento comercial."*
-5. **P: ¿Por qué el Tabular MLP (red neuronal) rindió peor (`1.093M €`, AUC `0.709`) que el Boosting?**
-   - **R:** *"En datos tabulares estructurados de tamaño medio (`32k`–`36k` filas y `20` variables heterogéneas), los árboles de gradiente manejan de forma natural umbrales no lineales e interacciones sin requerir arquitecturas pesadas; incluso el Transformer de Solly 2026 necesita `250 s` frente a los `0.3`–`16 s` de GBDT y queda por detrás de Balanced Bagging en beneficio."*
+5. **P: ¿Por qué aplicar PCA solo al bloque `INE_*` y no a todo el dataset?**
+   - **R:** *"En datos tabulares con árboles de gradiente, un PCA global mezcla y destruye los cortes limpios de variables clave como `id55` o `SINCO`; en cambio, aplicarlo solo a las 57 columnas censales `INE_*` (altamente colineales) condensa el `83,3 %` de su varianza en `k=5` componentes y, combinado con 5-Fold CV + ES + $\le 8\%$, eleva XGBoost a `1.322.317 €`."*
 
 ---
 

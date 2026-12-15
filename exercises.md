@@ -50,7 +50,7 @@
 - [x] **Act. 7 (Pág. 16) — Clasificación de Clientes de Seguros (Paper 3 págs.)** · ⚖️ `8 pts`
   - [x] Entrenar y comparar múltiples clasificadores (Naive Bayes, Logistic Regression, Decision Tree, RF, Extra Trees, HistGradientBoosting, XGBoost ES, LightGBM ES, CatBoost ES) sobre `BBDD_V7_SINCO_SoftImputer.csv` (con pipeline anti-leakage).
   - [x] Comparar métricas (ROC-AUC, PR-AUC, F1, beneficio estimado en €) y tiempos de cómputo frente a Soriano-Gonzalez et al. (2024, *Information* 15(9):546).
-  - [x] *(Opcional)* Extensión avanzada inspirada en Solly et al. (2026, *Risks* 14(4):91): ensembles balanceados (`BalancedRandomForest`, `BalancedBagging HGB`), red neuronal tabular (`MLPClassifier`) y umbral optimizado bajo restricción de omisión $\le 8\%$.
+  - [x] *(Opcional)* Extensión avanzada inspirada en Solly et al. (2026, *Risks* 14(4):91): ensembles balanceados (`BalancedRandomForest`, `BalancedBagging HGB`) y umbral optimizado bajo restricción de omisión $\le 8\%$, más Model Optimization Top-4 (`5-Fold CV + ES + OOF Stacking`) y PCA selectivo en el bloque `INE_*` (`k=5`, `83,3 %` var. → **`€1.322.317`**).
   - [x] Redactar paper científico de **exactamente 3 páginas** ([`02c/customer-classification/report/paper.pdf`](02c/customer-classification/report/paper.pdf)).
 
 ---
