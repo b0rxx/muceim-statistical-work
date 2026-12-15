@@ -10,7 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import pandas as pd
-from src.optimization import run_top_models_optimization
+from src.optimization import run_ine_pca_extension, run_top_models_optimization
 from src.pipeline import (
     prepare_insurance_split,
     run_customer_classification_benchmark,
@@ -75,6 +75,17 @@ def main() -> None:
             f"[{r.strategy:23s}] {r.model_name:32s} | OOF={r.oof_auc:.4f}±{r.cv_auc_std:.4f} "
             f"| TestAUC={r.test_auc:.4f} | PR={r.test_pr_auc:.3f} | Excl={r.excluded_pct:4.1f}% "
             f"| Profit=EUR {r.est_profit_eur:10,.0f} ({r.profit_pct_max:4.1f}%) | BestIter={r.avg_best_iter:5.1f} | {r.total_fit_time_s:5.1f}s"
+        )
+
+    print("\n--- Selective INE-Block PCA Extension (>=80% variance threshold) ---")
+    ine_var_rows, ine_abl_rows = run_ine_pca_extension(split, union_feats, figures_dir, variance_threshold=0.80, seed=SEED)
+    save_rows_csv(results_dir / "ine_pca_variance.csv", ine_var_rows)
+    save_rows_csv(results_dir / "ine_pca_ablation.csv", ine_abl_rows)
+    for r in ine_abl_rows:
+        print(
+            f"[INE-PCA] {str(r['configuration']):30s} | TestAUC={float(r['test_auc']):.4f} "
+            f"| OOFExcl={float(r['oof_excluded_pct']):4.1f}% | Profit(OOF)=EUR {float(r['profit_oof_thr_eur']):10,.0f} "
+            f"| Profit(@8%)=EUR {float(r['profit_exact_8pct_eur']):10,.0f}"
         )
 
 

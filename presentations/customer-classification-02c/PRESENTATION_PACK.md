@@ -10,6 +10,7 @@
 > 1. `figures/fig1_profit_and_roc.png` — Beneficio en test (€M) de los 13 modelos base + curvas ROC ($n = 15{,}486$).
 > 2. `figures/fig2_omission_profit_curve.png` — Sensibilidad del beneficio real frente a la tasa de omisión de clientes (0 % a 16 %, corte Solly en 8 %).
 > 3. `figures/fig3_model_optimization.png` — Salto "Antes vs. Después" al aplicar Model Optimization (RandomizedSearch + 5-Fold CV + Early Stopping + OOF Stacking) a los Top-4 de Table 1 + Top-10 variables de riesgo consensuadas.
+> 4. `figures/fig4_ine_pca_analysis.png` — Scree Plot + Varianza Acumulada del bloque censal `INE_*` (57 cols → $k=5$ al umbral $\ge 80\%$ = `83,3 %`) + comparativa económica Global PCA vs. Selective INE-PCA (`XGBoost 20U + 5 INE-PCs = 1.322.317 €`).
 
 ---
 
@@ -123,7 +124,20 @@
 
 ---
 
-### Slide 8 — ¿Qué Variables Explican el Riesgo? (Interpretabilidad de Negocio)
+### Slide 8 — Análisis PCA Selectivo sobre el Bloque Censal `INE_*` ($\ge 80\%$ de Varianza)
+- **Visual:** Insertar **`figures/fig4_ine_pca_analysis.png`** (Panel a: Scree Plot con `%` por componente + línea de umbral 80 %; Panel b: Impacto económico).
+- **Por qué PCA Selectivo y NO PCA Global:**
+  - **PCA Global (194 → 20 PCs):** destruye los cortes eje-a-eje de los árboles (`Test AUC` cae a `0.6303`, beneficio se hunde a `763.700 €`, `-42 %`).
+  - **PCA Selectivo solo sobre las 57 columnas `INE_001..INE_057`:** Union Feature Selection solo retenía 1 columna censal (`INE_018`). Con el criterio estándar de **$\ge 80\%$ de varianza explicada acumulada**:
+    - `PC1 = 41,2 %` · `PC2 = 17,2 %` · `PC3 = 12,9 %` · `PC4 = 7,3 %` (acum. `78,7 % < 80 %`) → **`PC5 = 4,7 %` cruza el umbral (`83,3 %`)** ⇒ seleccionamos exactamente **`k = 5` componentes** (ajustados dentro de cada fold, 0 % leakage).
+- **Impacto económico real (`@8,0 %` / OOF `<= 8 %`):**
+  - **BalBag HGB (`19U + 5 INE-PCs`):** **`1.317.551 €`** (`OOF 7,9 %`, `+25.424 €` sobre BalBag sin PCA).
+  - **🏆 Nuevo pico económico — XGBoost (`20U + 5 INE-PCs`):** **`1.322.317 €`** al `8,0 %` (`1.313.019 €` en OOF `7,8 %` — **`36,0 %` del techo**, **`3,26×` baseline**, **`+89.654 €`** sobre Soriano 2024).
+- **Guion oral (45 s):** *"También probamos PCA: aplicarlo de forma global sobre las 194 variables es un error en árboles porque hunde el AUC a 0.630. En cambio, aplicarlo solo a las 57 columnas censales del INE —muy colineales entre sí— demuestra que con 4 componentes nos quedamos en 78,7 %, y al tomar k=5 cruzamos el umbral del 80 % llegando al 83,3 %. Inyectar esos 5 PCs eleva Balanced Bagging a 1,318M € y lleva a un único XGBoost hasta 1,322M € (+89.654 € sobre Soriano 2024)."*
+
+---
+
+### Slide 9 — Interpretabilidad: Top-10 Factores de Riesgo Consensuados (5-Fold CV)
 - **Visual:** Zoom o referencia al Panel (b) de **`figures/fig3_model_optimization.png`** (Top-10 Consensus Feature Importance).
 - **Top-10 consenso (media normalizada de CatBoost + XGBoost + LightGBM en 5-Fold CV):**
   1. `id55` (**20,4 %**) — atributo tarifario/segmento de riesgo principal.

@@ -117,6 +117,12 @@ def test_topic_02c_customer_classification_pipeline(tmp_path: Path) -> None:
     assert len(fi_rows) == len(feats)
     assert (tmp_path / "fig3_model_optimization.png").exists()
 
+    ine_var, ine_abl = opt_mod.run_ine_pca_extension(
+        split, feats, tmp_path, variance_threshold=0.80, seed=42, fast_mode=True
+    )
+    assert len(ine_var) >= 2 and len(ine_abl) == 4
+    assert (tmp_path / "fig4_ine_pca_analysis.png").exists()
+
 
 def test_topic_03_boosting_methods(tmp_path: Path) -> None:
     root = Path(__file__).resolve().parents[1]
