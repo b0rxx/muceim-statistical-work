@@ -120,8 +120,9 @@ def test_topic_02c_customer_classification_pipeline(tmp_path: Path) -> None:
     ine_var, ine_abl = opt_mod.run_ine_pca_extension(
         split, feats, tmp_path, variance_threshold=0.80, seed=42, fast_mode=True
     )
-    assert len(ine_var) >= 2 and len(ine_abl) == 5
+    assert len(ine_var) >= 2 and len(ine_abl) == 6
     assert (tmp_path / "fig4_ine_pca_analysis.png").exists()
+    assert (tmp_path / "fig5_union_venn_ine_pca.png").exists()
 
 
 def test_topic_03_boosting_methods(tmp_path: Path) -> None:

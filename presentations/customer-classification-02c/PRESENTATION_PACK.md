@@ -10,7 +10,8 @@
 > 1. `figures/fig1_profit_and_roc.png` — Beneficio en test (€M) de los 12 modelos base + curvas ROC ($n = 15{,}486$).
 > 2. `figures/fig2_omission_profit_curve.png` — Sensibilidad del beneficio real frente a la tasa de omisión de clientes (0 % a 16 %, corte Solly en 8 %).
 > 3. `figures/fig3_model_optimization.png` — Salto "Antes vs. Después" al aplicar Model Optimization (RandomizedSearch + 5-Fold CV + Early Stopping + OOF Stacking) a los Top-4 de Table 1 + Top-10 variables de riesgo consensuadas.
-> 4. `figures/fig4_ine_pca_analysis.png` — Scree Plot + Varianza Acumulada del bloque censal `INE_*` (57 cols → $k=5$ al umbral $\ge 80\%$ = `83,3 %`) + progresión paso a paso: Baseline Table 1 → `+ Solo INE-PCA` → `+ 5-Fold CV+ES+<=8%` → `Todo junto (XGBoost + 5 INE-PCs = 1.322.317 €)`.
+> 4. `figures/fig4_ine_pca_analysis.png` — Scree Plot + Varianza Acumulada del bloque censal `INE_*` (57 cols → $k=5$ al umbral $\ge 80\%$ = `83,3 %`) + progresión paso a paso hasta el récord final (**`1.334.963 €` OOF / `1.336.240 €` `@8 %`**).
+> 5. `figures/fig5_union_venn_ine_pca.png` — Diagrama de Venn actualizado (estilo Soriano 2024) tras aplicar PCA al bloque INE *antes* de Union Feature Selection (`XGBClassifier` + `LGBMClassifier` $\ge 1\%$): pasa de `20` → **`37` variables** (destapando `INE_PC3` + 17 predictores reales).
 
 ---
 
@@ -124,18 +125,21 @@
 
 ---
 
-### Slide 8 — Progresión Paso a Paso: PCA en el Bloque Censal `INE_*` ($\ge 80\%$) + Optimización Completa
-- **Visual:** Insertar **`figures/fig4_ine_pca_analysis.png`** (Panel a: Scree Plot con `%` por componente + línea de umbral 80 %; Panel b: Escalera progresiva de mejora).
+### Slide 8 — Progresión Paso a Paso: PCA en el Bloque Censal `INE_*` ($\ge 80\%$) + PCA-First Union FS (Récord `1.336.240 €`)
+- **Visuales:** Insertar **`figures/fig4_ine_pca_analysis.png`** (Scree Plot + escalera de euros) y **`figures/fig5_union_venn_ine_pca.png`** (Diagrama de Venn actualizado estilo Soriano 2024).
 - **Selección del umbral $\ge 80\%$ en las 57 columnas `INE_001..INE_057`:**
   - `PC1 = 41,2 %` · `PC2 = 17,2 %` · `PC3 = 12,9 %` · `PC4 = 7,3 %` (acum. `78,7 % < 80 %`) → **`PC5 = 4,7 %` cruza el umbral (`83,3 %`)** ⇒ exactamente **`k = 5` componentes** (ajustados fold a fold, 0 % leakage).
+- **Hallazgo clave (PCA INE *antes* de Union Feature Selection `XGB + LGBM ≥ 1 %`):**
+  - Al comprimir las 57 columnas colineales del INE antes de seleccionar variables, dejan de diluir los splits y el filtro Union pasa de **`20` → `37` variables** (`7` compartidas, `8` exclusivas XGB, `22` exclusivas LGBM): entra **`INE_PC3`** (`1,04 %` LGB) y se destapan **17 variables reales** (`NumeroDanyosMaterialesSINCO`, `DGT_001`, `id72_2`, `TiempoSINCO_Anos`, `NotaLUA_F`, bloque `SEA_*`, bloque `DGC_*`, `IGN_001`).
 - **Comparativa progresiva paso a paso (Test $n = 15{,}486$):**
-  1. **Baseline sin tocar nada (XGBoost Single Split, `0.50`):** `1.185.968 €` (`AUC 0.7316`, `5,6 %` excl.).
-  2. **+ Solo PCA en `INE_*` (`k=5`, Single Split, `0.50`):** el ranking **sube** (`AUC 0.7320`), pero bajo el corte rígido `0.50` aún no se monetiza (`1.170.886 €`, `-15,1k €`).
-  3. **+ 5-Fold CV + Early Stopping + Umbral $\le 8\%$ (sin PCA):** salta **`+125,5k €`** hasta `1.311.458 €`.
-  4. **🏆 Todo junto — INE-PCA (`k=5`) + 5-Fold CV + ES + Umbral $\le 8\%$:**
-     - **BalBag HGB + 5 INE-PCs:** **`1.315.402 €`** (`1.317.551 €` en OOF `7,9 %`, `+129,4k €`).
-     - **XGBoost + 5 INE-PCs:** **`1.322.317 €`** (**`+136,3k €`** sobre el Baseline, **`36,0 %`** del techo, **`3,26×`** sin ML, **`+89.654 €`** sobre Soriano 2024).
-- **Guion oral (45 s):** *"Para medir con rigor qué aporta cada técnica, hicimos una comparativa progresiva: primero comprimimos las 57 columnas del INE exigiendo al menos un 80 % de varianza —con 4 componentes nos quedamos en 78,7 %, así que el umbral elige exactamente k=5 (83,3 %). Añadir solo esos 5 PCs sobre el modelo base sin tocar el corte 0.50 ya mejora el AUC (0.7320), pero no se convierte en dinero hasta que sumamos el 5-fold CV, el Early Stopping y el umbral del 8 %: ahí se produce la sinergia real y XGBoost salta +136.300 € hasta 1,322 millones."*
+  1. **Baseline sin tocar nada (XGBoost Single Split, `0.50`):** `1.185.968 €` (`5,6 %` excl.).
+  2. **+ Solo PCA en `INE_*` (`k=5`, Single Split, `0.50`):** `1.170.886 €` (`-15,1k €`, sin optimizar el umbral no se monetiza).
+  3. **+ 5-Fold CV + Early Stopping + Umbral $\le 8\%$ (sin PCA):** `1.311.458 €` (`+125,5k €`).
+  4. **+ Añadir 5 INE-PCs sobre las 20 Union:** `BalBag + 5 PCs` = `1.317.551 €` (OOF) / `1.315.402 €` (`@8 %`); `XGB + 5 PCs` = `1.322.317 €` (`+136,3k €`).
+  5. **🏆 PCA-First → Union FS (`37` variables) + 5-Fold CV + ES + $\le 8\%$ (XGBoost):**
+     - **Umbral OOF (`7,89 %` excl., 0 % leakage):** **`1.334.963 €`** (**`+102.300 €`** sobre Soriano 2024).
+     - **Corte exacto `8,0 %`:** **`1.336.240 €`** (**`+150,3k €`** sobre Baseline, **`36,4 %`** del techo, **`3,29×`** sin ML, **`+103.577 €`** sobre Soriano 2024).
+- **Guion oral (50 s):** *"Primero comprimimos las 57 columnas colineales del INE exigiendo al menos un 80 % de varianza —con 4 componentes nos quedamos en 78,7 %, así que el umbral elige exactamente k=5 (83,3 %). El hallazgo más potente llegó al aplicar esa compresión ANTES de la selección Union de XGBoost y LightGBM: al eliminar la colinealidad del INE, dejan de robarse splits y se destapan 18 predictores clave —entre ellos `INE_PC3`, `DGT_001`, daños materiales SINCO y variables SEA/DGC—, pasando de 20 a 37 variables y disparando el beneficio a 1.334.963 € en OOF y 1.336.240 € al 8 %: más de +100.000 € por encima del paper original."*
 
 ---
 

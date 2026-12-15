@@ -24,6 +24,7 @@ import pandas as pd
 import xgboost as xgb
 from catboost import CatBoostClassifier
 from imblearn.ensemble import BalancedBaggingClassifier
+from matplotlib.patches import Circle
 from sklearn.decomposition import PCA
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
@@ -741,9 +742,75 @@ def run_ine_pca_extension(
         te_xp += m.predict_proba(Xte_p)[:, 1] / n_splits
     _record(f"4b. Full: XGBoost + {k_selected} INE-PCs", len(selected_features) + k_selected, oof_xp, te_xp, time.perf_counter() - t0)
 
+    # (f) Stage 5: PCA-First (57 INE -> k PCs) BEFORE Union Feature Selection (XGB + LGBM >= 1%)
+    t0 = time.perf_counter()
+    non_ine_all = [c for c in split.X_train.columns if c not in ine_cols]
+    sc_fs = StandardScaler().fit(split.X_train[ine_cols])
+    pca_fs = PCA(n_components=k_selected, random_state=seed).fit(sc_fs.transform(split.X_train[ine_cols]))
+    pc_names_fs = [f"INE_PC{j + 1}" for j in range(k_selected)]
+    X_tr_pcafs = pd.concat(
+        [
+            split.X_train[non_ine_all].reset_index(drop=True),
+            pd.DataFrame(pca_fs.transform(sc_fs.transform(split.X_train[ine_cols])), columns=pc_names_fs),
+        ],
+        axis=1,
+    )
+    xgb_fs_p = xgb.XGBClassifier(
+        n_estimators=60 if fast_mode else 150, max_depth=5, learning_rate=0.05, subsample=0.8,
+        colsample_bytree=0.8, eval_metric="auc", random_state=seed, n_jobs=4,
+    ).fit(X_tr_pcafs, split.y_train)
+    lgb_fs_p = lgb.LGBMClassifier(
+        n_estimators=60 if fast_mode else 150, learning_rate=0.05, num_leaves=31,
+        subsample_for_bin=50_000, random_state=seed, n_jobs=4, verbose=-1,
+    ).fit(X_tr_pcafs, split.y_train)
+    xgb_imp_p = xgb_fs_p.feature_importances_
+    lgb_imp_p = lgb_fs_p.feature_importances_.astype(float)
+    if lgb_imp_p.sum() > 0:
+        lgb_imp_p = lgb_imp_p / lgb_imp_p.sum()
+    cols_p = list(X_tr_pcafs.columns)
+    xgb_set_p = {cols_p[i] for i in range(len(cols_p)) if xgb_imp_p[i] >= 0.01}
+    lgb_set_p = {cols_p[i] for i in range(len(cols_p)) if lgb_imp_p[i] >= 0.01}
+    pca_union_all = sorted(
+        xgb_set_p | lgb_set_p,
+        key=lambda c: 0.5 * (xgb_imp_p[cols_p.index(c)] + lgb_imp_p[cols_p.index(c)]),
+        reverse=True,
+    )
+    if len(pca_union_all) < 4:
+        pca_union_all = list(selected_features)
+
+    keep_non_ine_s5 = [c for c in pca_union_all if c not in pc_names_fs]
+    keep_pc_idx_s5 = [pc_names_fs.index(c) for c in pca_union_all if c in pc_names_fs]
+    oof_s5, te_s5 = np.zeros(len(y_dev)), np.zeros(len(y_te))
+    for f_idx, (tr_i, va_i) in enumerate(skf.split(X_dev_all, y_dev)):
+        if keep_pc_idx_s5:
+            scf = StandardScaler().fit(X_dev_all[ine_cols].iloc[tr_i])
+            pcaf = PCA(n_components=k_selected, random_state=seed).fit(scf.transform(X_dev_all[ine_cols].iloc[tr_i]))
+            signs = np.sign(pcaf.components_[np.arange(k_selected), np.argmax(np.abs(pcaf.components_), axis=1)])
+            signs[signs == 0.0] = 1.0
+            ztr = (pcaf.transform(scf.transform(X_dev_all[ine_cols].iloc[tr_i])) * signs)[:, keep_pc_idx_s5]
+            zva = (pcaf.transform(scf.transform(X_dev_all[ine_cols].iloc[va_i])) * signs)[:, keep_pc_idx_s5]
+            zte = (pcaf.transform(scf.transform(X_te_all[ine_cols])) * signs)[:, keep_pc_idx_s5]
+            cols_s5 = keep_non_ine_s5 + [pc_names_fs[j] for j in keep_pc_idx_s5]
+            Xtr_5 = pd.DataFrame(np.hstack([X_dev_all[keep_non_ine_s5].iloc[tr_i].to_numpy(), ztr]), columns=cols_s5)
+            Xva_5 = pd.DataFrame(np.hstack([X_dev_all[keep_non_ine_s5].iloc[va_i].to_numpy(), zva]), columns=cols_s5)
+            Xte_5 = pd.DataFrame(np.hstack([X_te_all[keep_non_ine_s5].to_numpy(), zte]), columns=cols_s5)
+        else:
+            Xtr_5 = X_dev_all[keep_non_ine_s5].iloc[tr_i].reset_index(drop=True)
+            Xva_5 = X_dev_all[keep_non_ine_s5].iloc[va_i].reset_index(drop=True)
+            Xte_5 = X_te_all[keep_non_ine_s5].reset_index(drop=True)
+        m5 = xgb.XGBClassifier(
+            n_estimators=max_rounds, max_depth=4, learning_rate=0.03, min_child_weight=10, reg_lambda=5.0,
+            subsample=0.8, colsample_bytree=0.75, eval_metric="auc", early_stopping_rounds=es_rounds,
+            random_state=seed + f_idx, n_jobs=4,
+        )
+        m5.fit(Xtr_5, y_dev[tr_i], eval_set=[(Xva_5, y_dev[va_i])], verbose=False)
+        oof_s5[va_i] = m5.predict_proba(Xva_5)[:, 1]
+        te_s5 += m5.predict_proba(Xte_5)[:, 1] / n_splits
+    _record(f"5. PCA-First -> Union ({len(pca_union_all)}f, XGB)", len(pca_union_all), oof_s5, te_s5, time.perf_counter() - t0)
+
     # 3. Figure 4: Dual-Panel Scree + Cumulative Variance Plot & Progressive Economic Lift
     configure_plot_style()
-    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.1))
+    fig, axes = plt.subplots(1, 2, figsize=(12.6, 4.3))
 
     # Panel (a): Scree bars (% per PC) + cumulative variance line + 80% threshold
     x_pc = np.arange(max_show)
@@ -777,10 +844,10 @@ def run_ine_pca_extension(
     h2, l2 = ax2.get_legend_handles_labels()
     axes[0].legend(h1 + h2, l1 + l2, fontsize=7.2, loc="center right")
 
-    # Panel (b): Progressive Step-by-Step Economic Lift (Baseline -> +INE-PCA -> +CV/ES/<=8% -> Full)
+    # Panel (b): Progressive Step-by-Step Economic Lift (Baseline -> +INE-PCA -> +CV/ES/<=8% -> PCA-First Union)
     labels_b = [str(r["configuration"]) for r in ablation_rows]
     profs_m = [float(r["profit_exact_8pct_eur"]) / 1e6 for r in ablation_rows]
-    cols_b = [PALETTE[7], PALETTE[3], PALETTE[4], PALETTE[0], PALETTE[2]]
+    cols_b = [PALETTE[7], PALETTE[3], PALETTE[4], PALETTE[0], PALETTE[5], PALETTE[2]][: len(ablation_rows)]
     ypos_b = np.arange(len(labels_b))
     bars_b = axes[1].barh(ypos_b, profs_m, color=cols_b, alpha=0.90)
     for i, b in enumerate(bars_b):
@@ -792,19 +859,166 @@ def run_ine_pca_extension(
             i,
             tag,
             va="center",
-            fontsize=7.3,
+            fontsize=7.2,
             fontweight="bold" if i == len(bars_b) - 1 else "normal",
         )
     axes[1].axvline(1.232663, color=PALETTE[1], ls="-.", lw=1.4, label="Soriano 2024 (€1.233M)")
     axes[1].axvline(1.313066, color=PALETTE[0], ls=":", lw=1.4, label="Top-4 Stack No PCA (€1.313M)")
     axes[1].set_yticks(ypos_b)
-    axes[1].set_yticklabels(labels_b, fontsize=7.7)
+    axes[1].set_yticklabels(labels_b, fontsize=7.5)
     axes[1].set_ylim(len(labels_b) - 0.1, -0.55)
     axes[1].set_xlim(1.05, max(profs_m) * 1.15)
     axes[1].set_xlabel("Realized Test Profit (€ Millions)")
-    axes[1].set_title("(b) Step-by-Step Lift: Baseline -> +INE-PCA -> +CV/ES/<=8%")
-    axes[1].legend(fontsize=7.1, loc="lower right")
+    axes[1].set_title("(b) Step-by-Step Lift: Baseline -> +INE-PCA -> PCA-First Union")
+    axes[1].legend(fontsize=7.0, loc="lower right")
 
     fig.tight_layout()
     save_figure(fig, figures_dir / "fig4_ine_pca_analysis.png")
+
+    # 4. Figure 5: Updated Soriano-style Venn Diagram for PCA-First Union Feature Selection
+    _plot_union_venn_diagram(
+        xgb_only=sorted(xgb_set_p - lgb_set_p, key=lambda c: xgb_imp_p[cols_p.index(c)], reverse=True),
+        shared=sorted(xgb_set_p & lgb_set_p, key=lambda c: 0.5 * (xgb_imp_p[cols_p.index(c)] + lgb_imp_p[cols_p.index(c)]), reverse=True),
+        lgb_only=sorted(lgb_set_p - xgb_set_p, key=lambda c: lgb_imp_p[cols_p.index(c)], reverse=True),
+        orig_union=set(selected_features),
+        s5_profit_oof=float(ablation_rows[-1]["profit_oof_thr_eur"]),
+        s5_profit_8pct=float(ablation_rows[-1]["profit_exact_8pct_eur"]),
+        out_path=figures_dir / "fig5_union_venn_ine_pca.png",
+    )
     return var_rows, ablation_rows
+
+
+def _human_feature_label(col: str) -> str:
+    """Map raw BBDD_V7 column codes to crisp English presentation labels."""
+    mapping = {
+        "id55": "Tariff Segment (id55)",
+        "AnyoPoliza": "Policy Year",
+        "Cliente_Diverso": "Diverse Customer",
+        "PerteneceSINCO": "Belongs to SINCO",
+        "FrecuenciaSiniestroSINCO": "Claim Frequency SINCO",
+        "TiempoSINCO": "Time in SINCO",
+        "SINCOMatriculaIncluida": "Plate Included SINCO",
+        "Result_siniestros_SINCO": "Claim Results SINCO",
+        "NumeroDanyosMaterialesSINCO": "Material Damages SINCO",
+        "TiempoSINCO_Anos": "SINCO Years",
+        "TiempoMedioSINCO": "Average Time SINCO",
+        "Antiguedad_Carnet": "Driving License Age",
+        "ValorVehiculoMercado": "Market Value of Vehicle",
+        "Edad": "Customer Age",
+        "SINCOTotalVehiculos": "Total Vehicles SINCO",
+        "TiempoSeguroSINCO": "Insurance Duration SINCO",
+        "ScoreCanal": "Channel Score",
+        "AntiguedadVehiculo": "Vehicle Age",
+        "INE_PC3": "INE_PC3 (Census PCA #3)",
+        "NotaLUA_F": "LUA Score F (NotaLUA_F)",
+    }
+    return mapping.get(col, col)
+
+
+def _plot_union_venn_diagram(
+    xgb_only: list[str],
+    shared: list[str],
+    lgb_only: list[str],
+    orig_union: set[str],
+    s5_profit_oof: float,
+    s5_profit_8pct: float,
+    out_path: Path,
+) -> None:
+    """Render an updated Soriano-style Venn diagram highlighting features unlocked by INE-PCA."""
+    configure_plot_style()
+    fig, ax = plt.subplots(figsize=(11.8, 6.8))
+    ax.set_xlim(-2.35, 2.35)
+    ax.set_ylim(-1.62, 1.74)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+    # Pastel circles matching Soriano et al. (2024) visual grammar
+    left_circle = Circle((-0.72, 0.04), 1.38, facecolor="#DCEBFF", edgecolor="#8FB6E0", linewidth=1.6, alpha=0.72)
+    right_circle = Circle((0.72, 0.04), 1.38, facecolor="#DCF0DF", edgecolor="#8CC299", linewidth=1.6, alpha=0.72)
+    ax.add_patch(left_circle)
+    ax.add_patch(right_circle)
+
+    # Compactly group SEA_* and DGC_* families on the right so every single feature is crystal clear
+    def _compact_lgb(items: list[str]) -> list[tuple[str, bool, bool]]:
+        sea = [c for c in items if c.startswith("SEA_")]
+        dgc = [c for c in items if c.startswith("DGC_")]
+        out: list[tuple[str, bool, bool]] = []
+        sea_done = dgc_done = False
+        for c in items:
+            if c.startswith("SEA_"):
+                if not sea_done:
+                    nums = ", ".join(x.split("_")[1] for x in sea)
+                    out.append((f"SEA ({nums}) [5]", True, False))
+                    sea_done = True
+                continue
+            if c.startswith("DGC_"):
+                if not dgc_done:
+                    nums = ", ".join(x.split("_")[1] for x in dgc)
+                    out.append((f"DGC ({nums}) [3]", True, False))
+                    dgc_done = True
+                continue
+            out.append((_human_feature_label(c), c not in orig_union, c.startswith("INE_PC")))
+        return out
+
+    # Left: XGBClassifier only
+    if xgb_only:
+        ys_l = np.linspace(0.76, -0.68, len(xgb_only))
+        for y, c in zip(ys_l, xgb_only, strict=True):
+            is_new = c not in orig_union
+            lbl = _human_feature_label(c)
+            txt = f"+ {lbl}" if is_new else lbl
+            ax.text(
+                -1.32, y, txt, ha="center", va="center", fontsize=9.3,
+                fontweight="bold" if is_new else "normal",
+                color="#0F4C81" if is_new else "#1A1A1A",
+            )
+
+    # Center: Shared (Both XGB & LGBM)
+    if shared:
+        ys_c = np.linspace(0.60, -0.52, len(shared))
+        for y, c in zip(ys_c, shared, strict=True):
+            ax.text(
+                0.0, y, _human_feature_label(c), ha="center", va="center",
+                fontsize=8.8, fontweight="bold", color="#111111",
+            )
+
+    # Right: LGBMClassifier only
+    lgb_entries = _compact_lgb(lgb_only)
+    if lgb_entries:
+        ys_r = np.linspace(0.98, -0.90, len(lgb_entries))
+        for y, (lbl, is_new, is_pca) in zip(ys_r, lgb_entries, strict=True):
+            if is_pca:
+                ax.text(
+                    1.32, y, f"★ {lbl}", ha="center", va="center", fontsize=9.0,
+                    fontweight="bold", color="#FFFFFF",
+                    bbox={"boxstyle": "round,pad=0.26", "facecolor": "#1B6E3A", "edgecolor": "none"},
+                )
+            else:
+                txt = f"+ {lbl}" if is_new else lbl
+                ax.text(
+                    1.32, y, txt, ha="center", va="center", fontsize=8.8,
+                    fontweight="bold" if is_new else "normal",
+                    color="#1B6E3A" if is_new else "#1A1A1A",
+                )
+
+    # Circle titles at bottom (exact Soriano placement) + counts
+    ax.text(-1.12, -1.48, f"XGBClassifier ({len(xgb_only)} excl.)", ha="center", va="center", fontsize=12.8, fontweight="bold", color="#111111")
+    ax.text(0.0, -1.48, f"Shared ({len(shared)})", ha="center", va="center", fontsize=10.5, fontweight="bold", color="#444444")
+    ax.text(1.12, -1.48, f"LGBMClassifier ({len(lgb_only)} excl.)", ha="center", va="center", fontsize=12.8, fontweight="bold", color="#111111")
+
+    # Header & subtle legend
+    total_f = len(xgb_only) + len(shared) + len(lgb_only)
+    n_new = sum(1 for c in (xgb_only + shared + lgb_only) if c not in orig_union)
+    ax.text(
+        0.0, 1.68,
+        f"Updated Union Feature Selection After INE-Block PCA (57 -> 5 PCs): {total_f} Selected Features",
+        ha="center", va="center", fontsize=12.5, fontweight="bold", color="#111111",
+    )
+    ax.text(
+        0.0, 1.54,
+        f"Black = Original Union ({total_f - n_new})   |   + Bold Color = Unlocked after INE-PCA (+{n_new}, incl. INE_PC3)   |   Test Profit: €{s5_profit_oof:,.0f} (OOF) / €{s5_profit_8pct:,.0f} (@8%)",
+        ha="center", va="center", fontsize=8.8, color="#333333",
+    )
+
+    fig.tight_layout()
+    save_figure(fig, out_path)
