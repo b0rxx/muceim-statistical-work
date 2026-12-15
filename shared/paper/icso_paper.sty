@@ -32,15 +32,21 @@
 \definecolor{icsogray}{HTML}{475569}
 \definecolor{rulegray}{HTML}{CBD5E1}
 
-% Tight, clean section headings matching MDPI style
-\titleformat{\section}{\normalfont\fontsize{10.5}{12.5}\selectfont\bfseries\color{black}}{\thesection.}{0.5em}{}
-\titleformat{\subsection}{\normalfont\fontsize{9.8}{11.8}\selectfont\itshape\bfseries\color{black}}{\thesubsection.}{0.5em}{}
-\titlespacing*{\section}{0pt}{8pt plus 2pt minus 2pt}{3pt plus 1pt}
-\titlespacing*{\subsection}{0pt}{6pt plus 1pt minus 1pt}{2pt plus 1pt}
+% Tight, clean section headings matching MDPI style with subtle visual hierarchy
+\titleformat{\section}{\normalfont\fontsize{10.5}{13}\selectfont\bfseries\color{icsoblue}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\fontsize{9.6}{12}\selectfont\itshape\bfseries\color{black}}{\thesubsection.}{0.45em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{4pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{7.5pt plus 1.5pt minus 1pt}{2.5pt plus 1pt}
 
 % Captions matching MDPI Algorithms
-\captionsetup{font=footnotesize,labelfont=bf,skip=4pt}
+\captionsetup{font=footnotesize,labelfont=bf,skip=5pt}
 \captionsetup[table]{position=top}
+
+% Comfortable breathing room around floats and Palatino leading
+\linespread{1.06}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7.5pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
 
 % Running headers and footers
 \pagestyle{fancy}
@@ -60,11 +66,11 @@
   \fancyfoot[R]{\scriptsize\color{icsogray} December 2026}
 }
 
-% Compact lists and paragraph layout
-\setlength{\parindent}{1.1em}
-\setlength{\parskip}{1.5pt plus 1pt}
-\setlist[itemize]{nosep,leftmargin=1.4em,topsep=2pt}
-\setlist[enumerate]{nosep,leftmargin=1.5em,topsep=2pt}
+% Clean modern block paragraphs and airy list spacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 0.5pt}
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=2.5pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=2pt,topsep=2.5pt,parsep=0pt}
 
 % Title / Abstract / Keywords block modeled directly after MDPI Algorithms
 \newcommand{\icsoheader}[5]{%

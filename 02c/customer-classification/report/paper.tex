@@ -1,8 +1,5 @@
 \documentclass[9.5pt]{article}
 \usepackage{../../../shared/paper/icso_paper}
-\setlength{\textfloatsep}{3.5pt plus 1pt minus 1pt}
-\setlength{\intextsep}{3.5pt plus 1pt minus 1pt}
-\setlength{\floatsep}{3.5pt plus 1pt minus 1pt}
 
 \begin{document}
 
@@ -10,33 +7,33 @@
   {Project 02c (Act.\ 7, p.\ 16 + Optional Solly 2026 + Top-4 Optimization \& INE-PCA) --- Block A1}
   {Balancing Risk and Profit in Auto Insurance: Multi-Model Benchmark, Selective k-Fold Model Optimization, and Census-Block PCA}
   {02c/customer-classification/}
-  {Predicting whether a pseudo-new auto-insurance applicant will generate positive or negative lifetime profit is a high-stakes imbalanced classification task complicated by limited internal history and heavy-tailed claim losses. Replicating and extending Soriano-Gonzalez et al.\ (2024) on \texttt{BBDD\_\allowbreak{}V7\_\allowbreak{}SINCO\_\allowbreak{}SoftImputer.csv} ($51{,}618$ SINCO-verified policies; $19.2\%$ loss rate; baseline test profit $\text{EUR }406{,}006$ vs.\ theoretical maximum $\text{EUR }3{,}674{,}846$), we build a zero-leakage SOLID pipeline combining XGBoost+LightGBM Union Feature Selection ($20$ features), nine core classifiers, four Solly et al.\ (2026) omission-constrained ($\le 8\%$) extensions, selective \textbf{Model Optimization} on the top-4 Table~1 performers, and a progressive \textbf{INE-Block PCA} ablation on the 57-column \texttt{INE\_*} census block. In single-split Table~1 evaluation, CatBoost ES attains $\text{Test AUC}=0.7319$ ($0.94$~s) and Balanced Bagging HGB ($\le 8\%$) reaches $\text{EUR }1{,}278{,}552$ ($3.15\times$ baseline). Applying Randomized Search, 5-Fold Stratified CV with Early Stopping, OOF $\le 8\%$ thresholding ($36{,}132$ policies), and Top-4 OOF Stacking lifts every top learner above $\text{EUR }1.29\text{M}$, peaking at $\text{Test AUC}=0.7332$ and $\text{EUR }1{,}313{,}066$ ($3.23\times$ baseline). Finally, compressing the collinear 57-column \texttt{INE\_*} block at the $\ge 80\%$ cumulative-variance threshold selects $k=5$ components ($83.3\%$ variance): adding INE-PCA alone under the rigid $0.50$ cutoff raises XGBoost's Test AUC ($0.7316\to 0.7320$) without monetizing it yet ($\text{EUR }1{,}170{,}886$), whereas combining \textbf{INE-PCA + 5-Fold CV + ES + $\le 8\%$ thresholding} unlocks full synergy, lifting \textbf{BalBag HGB} to $\text{EUR }1{,}317{,}551$ ($7.9\%$ OOF) and \textbf{XGBoost (20U+5 INE-PCs)} to \textbf{$\text{EUR }1{,}322{,}317$} ($36.0\%$ of max, $3.26\times$ baseline, $+\text{EUR }136{,}349$ over Table~1 XGBoost and $+\text{EUR }89{,}654$ above Soriano~2024).}
+  {Predicting whether a pseudo-new auto-insurance applicant will generate positive or negative lifetime profit is an imbalanced, heavy-tailed classification problem with limited prior history. Replicating and extending Soriano-Gonzalez et al.\ (2024) on \texttt{BBDD\_\allowbreak{}V7\_\allowbreak{}SINCO\_\allowbreak{}SoftImputer.csv} ($51{,}618$ SINCO-verified policies; $19.2\%$ loss rate; baseline accept-all test profit $\text{EUR }406{,}006$ vs.\ ceiling $\text{EUR }3{,}674{,}846$), we build a zero-leakage SOLID pipeline combining Union Feature Selection ($20$ features), nine core classifiers, four Solly et al.\ (2026) omission-constrained ($\le 8\%$) extensions, selective \textbf{Model Optimization} on the top-4 Table~1 performers, and a progressive \textbf{INE-Block PCA} ablation on the 57-column \texttt{INE\_*} census block. On single-split Table~1, CatBoost ES attains $\text{Test AUC}=0.7319$ ($0.94$~s) and Balanced Bagging HGB ($\le 8\%$) reaches $\text{EUR }1{,}278{,}552$ ($3.15\times$ baseline). Applying Randomized Search, 5-Fold Stratified CV with Early Stopping, OOF $\le 8\%$ thresholding ($36{,}132$ policies), and Top-4 OOF Stacking lifts every top learner above $\text{EUR }1.29\text{M}$, peaking at $\text{Test AUC}=0.7332$ and $\text{EUR }1{,}313{,}066$ ($3.23\times$ baseline). Finally, compressing the 57 collinear \texttt{INE\_*} columns at $\ge 80\%$ cumulative variance selects $k=5$ components ($83.3\%$ variance) and unlocks full synergy with 5-Fold CV + ES + $\le 8\%$ thresholding, pushing \textbf{XGBoost (20U+5 INE-PCs)} to \textbf{$\text{EUR }1{,}322{,}317$} ($36.0\%$ of max, $3.26\times$ baseline, $+\text{EUR }89{,}654$ above Soriano~2024).}
   {auto insurance; customer classification; gradient boosting; 5-fold CV; early stopping; OOF stacking; selective INE PCA}
 
-\section{Introduction, Business Problem, and Zero-Leakage Preprocessing}
+\section{Business Problem and Zero-Leakage Preprocessing}
 
-Underwriting potential new automobile insurance customers exhibits a severe ``data vacuum'': unlike renewals with multi-year claim histories, pseudo-new applicants expose only demographic, vehicle, channel, and Spanish inter-insurer registry (SINCO) attributes~\cite{soriano2024}. Misclassification costs are highly asymmetric. Customer economic performance is defined via Average Annual Profit (AAP, \texttt{BMA\_\allowbreak{}corregido}):
+Underwriting pseudo-new auto-insurance applicants faces a ``data vacuum'' with only basic demographic, vehicle, channel, and Spanish inter-insurer registry (SINCO) variables~\cite{soriano2024}, paired with highly asymmetric errors. Economic performance is defined by Average Annual Profit (AAP, \texttt{BMA\_\allowbreak{}corregido}):
 \begin{equation}
   \text{AAP}_i = \frac{p_i - c_i - a_i - k p_i}{e_i}, \qquad
-  y_i = \begin{cases} 0 \; (\text{High-Performance / Accept}), & \text{if } \text{AAP}_i > 0, \\ 1 \; (\text{Low-Performance / Exclude}), & \text{if } \text{AAP}_i \le 0, \end{cases}
+  y_i = \begin{cases} 0 \; (\text{Profitable / Accept}), & \text{if } \text{AAP}_i > 0, \\ 1 \; (\text{Loss / Exclude}), & \text{if } \text{AAP}_i \le 0, \end{cases}
 \end{equation}
-where $p_i$ denotes earned premiums, $c_i$ claims, $a_i$ commissions, $k=0.15$ expenses, and $e_i$ exposure. Rejecting a profitable customer (FP) forfeits modest margin ($\approx \text{EUR }247$), whereas accepting a loss-making customer (FN) incurs mean losses above $\text{EUR }1{,}097$ and extreme claims up to $-\text{EUR }185{,}990$.
+with premiums $p_i$, claims $c_i$, commissions $a_i$, administrative ratio $k=0.15$, and exposure $e_i$. Rejecting a profitable client (FP) forfeits modest margin ($\approx \text{EUR }247$), whereas accepting a loss-making client (FN) incurs mean losses above $\text{EUR }1{,}097$ (tail up to $-\text{EUR }185{,}990$).
 
-From the $116{,}934$ raw records ($200$ columns) of \texttt{BBDD\_\allowbreak{}V7\_\allowbreak{}SINCO\_\allowbreak{}SoftImputer.csv}, our pipeline (\texttt{02c/\allowbreak{}customer-classification/\allowbreak{}src/}) enforces strict pre-underwriting availability: drops post-policy leakage columns (\texttt{PrimaTotalPoliza}, \texttt{ComisionTotalPoliza}, \texttt{SiniestralidadTotalPoliza}, \texttt{ExposicionTotalPoliza}, \texttt{BMA\_pol}), retains the $51{,}618$ SINCO-verified policies (\texttt{SINCO != 0}), and applies exact $70\%/30\%$ dev/test and $90\%/10\%$ train/val splits (\texttt{random\_state=42}), yielding $32{,}518$ train, $3{,}614$ val ($36{,}132$ development), and $15{,}486$ sealed test policies ($19.20\%$ loss rate; accept-all baseline $\text{EUR }406{,}006$ vs.\ omniscient ceiling $\text{EUR }3{,}674{,}846$, matching~\cite{soriano2024} to the euro). Union Feature Selection (XGBoost+LightGBM importance $\ge 0.01$ on \texttt{X\_train} only) retains $20$ compact predictors led by \texttt{id55}, \texttt{AnyoPoliza}, \texttt{Cliente\_\allowbreak{}Diverso}, and SINCO claims history.
+From $116{,}934$ raw records ($200$ columns), our pipeline (\texttt{02c/\allowbreak{}customer-classification/\allowbreak{}src/}) drops post-policy leakage columns (\texttt{PrimaTotalPoliza}, \texttt{ComisionTotalPoliza}, \texttt{SiniestralidadTotalPoliza}, \texttt{ExposicionTotalPoliza}, \texttt{BMA\_pol}), retains the $51{,}618$ SINCO-verified policies (\texttt{SINCO != 0}), and applies Soriano et al.'s exact $70\%/30\%$ dev/test and $90\%/10\%$ train/val splits (\texttt{seed=42}): $32{,}518$ train, $3{,}614$ val ($36{,}132$ development), and $15{,}486$ sealed test policies ($19.20\%$ loss rate; accept-all profit $\text{EUR }406{,}006$). Union Feature Selection (XGBoost+LightGBM importance $\ge 0.01$ on \texttt{X\_train} only) retains $20$ compact predictors led by \texttt{id55}, \texttt{AnyoPoliza}, \texttt{Cliente\_\allowbreak{}Diverso}, and SINCO history.
 
 \section{Core Benchmark (Soriano 2024) and Optional Activity (Solly 2026)}
 
-Table~\ref{tab:bench} and Figure~\ref{fig:bench} benchmark nine core classifiers at the default $0.50$ cutoff against Soriano et al.~\cite{soriano2024}, followed by the Optional Activity inspired by Solly et al.~\cite{solly2026}, which optimizes the validation threshold under a commercial $\le 8\%$ customer-omission cap:
+Table~\ref{tab:bench} and Figure~\ref{fig:bench} evaluate nine core classifiers ($0.50$ cutoff) against Soriano et al.~\cite{soriano2024}, followed by the Optional Activity (Solly et al.~\cite{solly2026}) optimizing validation profit under a commercial $\le 8\%$ omission cap:
 $r^* = \arg\max_{r \in [0.01, 0.08]} \sum_{i \in \mathcal{V}} \text{AAP}_i \cdot \mathbb{I}[\hat{p}_i < Q_{1-r}(\hat{p}_{\mathcal{V}})]$.
-Three findings emerge: \emph{(1)} gradient boosting dominates classical and bagging baselines ($\text{Test AUC}=0.7303$--$0.7319$ vs.\ $0.642$--$0.725$ and Soriano's $0.7200$) while training $10\times$--$30\times$ faster ($0.31$--$0.94$~s vs.\ $8$--$20$~s); \emph{(2)} aligning the cutoff to $\le 8\%$ lifts CatBoost ES from $\text{EUR }1{,}147{,}302$ to $\text{EUR }1{,}255{,}167$ ($+9.4\%$) and \textbf{Balanced Bagging HGB} to $\text{EUR }1{,}278{,}552$ ($34.8\%$ of max, $+\text{EUR }45{,}889$ above~\cite{soriano2024}); and \emph{(3)} the Tabular MLP ($\text{AUC}=0.7090$, $\text{EUR }1{,}093{,}299$) trails balanced tree ensembles on these structured features, echoing~\cite{solly2026}.
+Gradient boosting dominates classical and bagging models ($\text{Test AUC}=0.7303$--$0.7319$ vs.\ Soriano's $0.7200$) while training $10\times$--$30\times$ faster ($0.31$--$0.94$~s). Under the $\le 8\%$ constraint, \textbf{Balanced Bagging HGB} reaches $\text{EUR }1{,}278{,}552$ ($34.8\%$ of max, $+\text{EUR }45{,}889$ above~\cite{soriano2024}) and CatBoost ES rises $+9.4\%$ to $\text{EUR }1{,}255{,}167$, both outperforming a Tabular MLP ($\text{AUC}=0.7090$, $\text{EUR }1{,}093{,}299$).
 
 \begin{table}[htbp]
   \centering
-  \caption{Table~1: Single-split benchmark (test $n=15{,}486$) vs.\ Soriano et al.\ (2024) and Solly et al.\ (2026).}
+  \caption{Single-split benchmark (test $n=15{,}486$) vs.\ Soriano et al.\ (2024) and Solly et al.\ (2026).}
   \label{tab:bench}
   \footnotesize
   \setlength{\tabcolsep}{4.2pt}
-  \renewcommand{\arraystretch}{0.82}
+  \renewcommand{\arraystretch}{0.92}
   \begin{tabular}{@{}lrrrrrrr@{}}
     \toprule
     Model (Group / Reference) & Val AUC & Test AUC & PR-AUC & Excl.\ (\%) & Est.\ Profit (EUR) & \% Max & Fit (s) \\
@@ -60,24 +57,28 @@ Three findings emerge: \emph{(1)} gradient boosting dominates classical and bagg
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.83\linewidth]{../figures/fig1_profit_and_roc.png}
+  \includegraphics[width=0.78\linewidth]{../figures/fig1_profit_and_roc.png}
   \caption{(a) Single-split test profit across all 13 models vs.\ Soriano~(2024) and Solly~(2026); (b) test ROC curves ($n=15{,}486$).}
   \label{fig:bench}
 \end{figure}
 
 \section{Selective Model Optimization (Top-4) and INE-Block PCA}
 
-Single-split training wastes $10\%$ of development data ($3{,}614$ policies) and calibrates early stopping and omission thresholds on a small validation subset. Following Topics~02--03 (\texttt{02c/\allowbreak{}customer-classification/\allowbreak{}src/\allowbreak{}optimization.py}), we apply four targeted upgrades \emph{exclusively to the top-4 Table~1 families} on the $36{,}132$-policy development pool (keeping test sealed): \emph{(1)} \textbf{Randomized Hyperparameter Search} (depth/leaves, learning rate, $L_2$ penalty, leaf size, and Balanced Bagging's majority-undersampling ratio $r \in \{0.5,0.6,0.7,1.0\}$); \emph{(2)} \textbf{5-Fold Stratified CV + Per-Fold Early Stopping} (patience $45$, averaging all 5 fold models on test); \emph{(3)} \textbf{OOF Profit Thresholding ($\le 8\%$)} calibrated on $10\times$ more out-of-sample predictions ($36{,}132$ vs.\ $3{,}614$); and \emph{(4)} \textbf{Calibrated Top-4 OOF Stacking} (\texttt{LogisticRegression}, $C=0.5$, nested 5-fold OOF).
+To avoid wasting $10\%$ of development data ($3{,}614$ policies) and noisy single-split thresholding, we apply four Model Optimization upgrades (\texttt{src/\allowbreak{}optimization.py}) \emph{exclusively to the top-4 Table~1 families} on the $36{,}132$-policy development pool (test sealed):
+\begin{itemize}
+  \item \textbf{Randomized Search + 5-Fold Stratified CV + Per-Fold Early Stopping:} Tunes depth/leaves, learning rate, $L_2$ regularization, leaf size, and Balanced Bagging ratio $r$, stopping at patience $45$ and averaging all 5 fold models on test.
+  \item \textbf{OOF Thresholding ($\le 8\%$) + Top-4 OOF Stacking:} Calibrates the business cutoff on $10\times$ more out-of-sample rows ($36{,}132$ vs.\ $3{,}614$) and combines the 4 OOF streams via nested regularized \texttt{LogisticRegression} ($C=0.5$).
+\end{itemize}
 
-Table~\ref{tab:opt} and Figure~\ref{fig:opt} confirm uniform gains across all four models: \textbf{LightGBM CV+ES} gains $+\text{EUR }84.1\text{k}$ even at the $0.50$ cutoff and reaches $\text{Test AUC}=0.7325$ / $\text{EUR }1{,}309{,}250$ under OOF $\le 8\%$; \textbf{XGBoost CV+ES} gains $+\text{EUR }123.6\text{k}$ ($\text{EUR }1{,}309{,}564$); \textbf{CatBoost CV+ES} gains $+\text{EUR }48.8\text{k}$ ($\text{EUR }1{,}303{,}951$, tightest CV std $\pm 0.0053$); \textbf{BalBag HGB CV+ES} selects $r=0.6$ ($\text{Test AUC}=0.7325$, $\text{EUR }1{,}289{,}679$); and \textbf{Top-4 OOF Stacking} achieves the highest discrimination ($\text{Test AUC}=0.7332$, $\text{PR-AUC}=0.474$, $\text{EUR }1{,}313{,}066$, $+\text{EUR }80{,}403$ above Soriano~2024). (Solly et al.'s $\text{EUR }1.46\text{M}$ additionally reframes the training label onto the worst $8\%$ tail losses $\text{AAP} \le -\text{EUR }1{,}708$.) Consensus 5-fold feature importances (Figure~\ref{fig:opt}b) confirm \texttt{id55} ($20.4\%$), \texttt{AnyoPoliza} ($11.0\%$), \texttt{Cliente\_\allowbreak{}Diverso} ($7.5\%$), and SINCO claims history as primary risk drivers.
+Table~\ref{tab:opt} and Figure~\ref{fig:opt} show uniform gains: \textbf{LightGBM CV+ES} gains $+\text{EUR }84.1\text{k}$ even at $0.50$ and reaches $\text{EUR }1{,}309{,}250$ ($\text{AUC}=0.7325$) under OOF $\le 8\%$; \textbf{XGBoost CV+ES} reaches $\text{EUR }1{,}309{,}564$ ($+123.6\text{k}$); \textbf{CatBoost CV+ES} hits $\text{EUR }1{,}303{,}951$ with tightest cross-fold stability ($\pm 0.0053$); \textbf{BalBag HGB} selects $r=0.6$ ($\text{EUR }1{,}289{,}679$); and \textbf{Top-4 OOF Stacking} peaks in discrimination ($\text{Test AUC}=0.7332$, $\text{PR-AUC}=0.474$, $\text{EUR }1{,}313{,}066$, $+\text{EUR }80{,}403$ above Soriano~2024). (Solly et al.'s $\text{EUR }1.46\text{M}$ additionally reframes the training label onto the worst $8\%$ tail losses $\text{AAP} \le -\text{EUR }1{,}708$.)
 
 \begin{table}[htbp]
   \centering
-  \caption{Table~2: Selective Model Optimization on Top-4 Table~1 models (RandomizedSearch + 5-Fold CV + ES + OOF Stacking).}
+  \caption{Selective Model Optimization on Top-4 Table~1 models (RandomizedSearch + 5-Fold CV + ES + OOF Stacking).}
   \label{tab:opt}
   \scriptsize
   \setlength{\tabcolsep}{3.5pt}
-  \renewcommand{\arraystretch}{0.86}
+  \renewcommand{\arraystretch}{0.94}
   \begin{tabular}{@{}lrrrrrrrl@{}}
     \toprule
     Optimized Model (5-Fold CV) & OOF AUC ($\pm$std) & Test AUC & PR-AUC & Excl.\ & Profit (EUR) & \%Max & $\Delta$ T1 & Best Params (Iter / Time) \\
@@ -97,24 +98,27 @@ Table~\ref{tab:opt} and Figure~\ref{fig:opt} confirm uniform gains across all fo
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.83\linewidth]{../figures/fig3_model_optimization.png}
+  \includegraphics[width=0.80\linewidth]{../figures/fig3_model_optimization.png}
   \caption{(a) Realized test profit lift from selective Top-4 Model Optimization vs.\ Table~1 and Soriano~(2024); (b) 5-fold consensus Top-10 risk predictors.}
   \label{fig:opt}
 \end{figure}
 
 \subsection{Progressive Ablation: Selective INE-Block PCA ($\ge 80\%$ Variance) + 5-Fold CV/ES/$\le 8\%$}
-Because Union Feature Selection retains only one socioeconomic census variable (\texttt{INE\_018}) out of $57$ collinear \texttt{INE\_001}--\texttt{INE\_057} columns, we apply fold-safe PCA (\texttt{StandardScaler} + \texttt{PCA} fit strictly inside each training fold with canonical sign alignment). Figure~\ref{fig:inepca}a shows the individual and cumulative variance bars: $\text{PC1}=41.2\%$, $\text{PC2}=17.2\%$, $\text{PC3}=12.9\%$, $\text{PC4}=7.3\%$ reach only $78.7\%$ ($<80\%$), so crossing the standard $\ge 80\%$ threshold uniquely selects \textbf{$k=5$ components ($83.3\%$ variance)}. Figure~\ref{fig:inepca}b traces the step-by-step economic lift: \emph{(1)} our untouched Table~1 XGBoost baseline earns $\text{EUR }1{,}185{,}968$ ($\text{AUC}=0.7316$, $5.6\%$ excl.); \emph{(2)} adding only the 5 INE-PCs under the fixed $0.50$ cutoff improves ranking ($\text{AUC}=0.7320$) but slightly reduces exclusions ($5.5\%$, $\text{EUR }1{,}170{,}886$); \emph{(3)} adding 5-Fold CV + Early Stopping + $\le 8\%$ thresholding without PCA jumps $+\text{EUR }125.5\text{k}$ to $\text{EUR }1{,}311{,}458$; and \emph{(4)} combining \textbf{INE-PCA ($k=5$) + 5-Fold CV + ES + $\le 8\%$ thresholding} unlocks clear synergy, lifting \textbf{BalBag HGB} to $\text{EUR }1{,}315{,}402$ ($\text{EUR }1{,}317{,}551$ at $7.9\%$ OOF) and \textbf{XGBoost (20U+5 INE-PCs)} to the overall economic peak of \textbf{$\text{EUR }1{,}322{,}317$} ($+\text{EUR }136.3\text{k}$ over Stage~1, $36.0\%$ of max, $3.26\times$ baseline, $+\text{EUR }89{,}654$ above Soriano~2024).
+
+Since Union Feature Selection retains only one census attribute (\texttt{INE\_018}) out of $57$ collinear \texttt{INE\_001}--\texttt{INE\_057} columns, we fit fold-safe PCA (\texttt{StandardScaler} + \texttt{PCA} strictly inside each fold). Figure~\ref{fig:inepca}a plots individual and cumulative variance: $\text{PC1}=41.2\%$, $\text{PC2}=17.2\%$, $\text{PC3}=12.9\%$, $\text{PC4}=7.3\%$ reach only $78.7\%$ ($<80\%$), so crossing the $\ge 80\%$ threshold selects \textbf{$k=5$ components ($83.3\%$ variance)}.
+
+Figure~\ref{fig:inepca}b isolates each progressive step: \emph{(1)} untouched Table~1 XGBoost earns $\text{EUR }1{,}185{,}968$ ($\text{AUC}=0.7316$); \emph{(2)} adding only the 5 INE-PCs at the rigid $0.50$ cutoff lifts ranking ($\text{AUC}=0.7320$) without monetizing it yet ($\text{EUR }1{,}170{,}886$); \emph{(3)} adding 5-Fold CV + ES + $\le 8\%$ without PCA jumps $+\text{EUR }125.5\text{k}$ ($\text{EUR }1{,}311{,}458$); and \emph{(4)} combining \textbf{INE-PCA ($k=5$) + 5-Fold CV + ES + $\le 8\%$} unlocks full synergy, pushing \textbf{BalBag HGB} to $\text{EUR }1{,}315{,}402$ ($\text{EUR }1{,}317{,}551$ OOF) and \textbf{XGBoost (20U+5 INE-PCs)} to the overall economic peak of \textbf{$\text{EUR }1{,}322{,}317$} ($+\text{EUR }136.3\text{k}$ over Stage~1, $36.0\%$ of max, $3.26\times$ baseline, $+\text{EUR }89{,}654$ above Soriano~2024).
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.86\linewidth]{../figures/fig4_ine_pca_analysis.png}
+  \includegraphics[width=0.82\linewidth]{../figures/fig4_ine_pca_analysis.png}
   \caption{(a) INE-block PCA Scree plot (per-component variance bars and $\ge 80\%$ threshold selecting $k=5$, $83.3\%$); (b) progressive profit lift from Table~1 baseline to $+$\,INE-PCA alone, $+$\,5-Fold CV/ES/$\le 8\%$, and the combined pipeline.}
   \label{fig:inepca}
 \end{figure}
 
 \section{Conclusions}
 
-Across $51{,}618$ Spanish auto-insurance policies, combining zero-leakage Union Feature Selection, selective Top-4 Model Optimization (Randomized Search, 5-Fold CV + Early Stopping, OOF $\le 8\%$ thresholding, and OOF Stacking), and fold-safe $\ge 80\%$-variance PCA on the 57-column \texttt{INE\_*} block lifts realized test profit from $\text{EUR }406{,}006$ (accept all) and $\text{EUR }1{,}185{,}968$ (single-split XGBoost) to \textbf{$\text{EUR }1{,}313{,}066$} (Top-4 OOF Stacking, peak $\text{Test AUC}=0.7332$) and \textbf{$\text{EUR }1{,}322{,}317$} (\textbf{XGBoost 20U + 5 INE-PCs}, $3.26\times$ baseline, $+\text{EUR }89{,}654$ above Soriano et al.\ 2024), demonstrating that compressed census features realize their full economic value once paired with $k$-fold CV, early stopping, and business-aligned thresholding.
+Combining zero-leakage Union Feature Selection, selective Top-4 Model Optimization, and fold-safe $\ge 80\%$-variance PCA on the 57-column \texttt{INE\_*} block raises test profit from $\text{EUR }406{,}006$ (accept all) to \textbf{$\text{EUR }1{,}313{,}066$} (Top-4 OOF Stacking, peak $\text{Test AUC}=0.7332$) and \textbf{$\text{EUR }1{,}322{,}317$} (\textbf{XGBoost 20U + 5 INE-PCs}, $3.26\times$ baseline, $+\text{EUR }89{,}654$ above Soriano et al.\ 2024).
 
 \begin{icsorefs}
 \bibitem{soriano2024} Soriano-Gonzalez, R.; Tsertsvadze, V.; Osorio, C.; Fuster, N.; Juan, A.A.; Perez-Bernabeu, E. Balancing risk and profit: Predicting the performance of potential new customers in the insurance industry. \textit{Information} \textbf{2024}, \textit{15}(9), 546.

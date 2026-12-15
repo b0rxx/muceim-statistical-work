@@ -1,5 +1,7 @@
 \documentclass[9.5pt]{article}
 \usepackage{../../../shared/paper/icso_paper}
+\linespread{1.02}
+\setlength{\parskip}{2.5pt plus 0.5pt}
 \setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
 \setlength{\intextsep}{5pt plus 1pt minus 1pt}
 \setlength{\floatsep}{5pt plus 1pt minus 1pt}
@@ -50,7 +52,7 @@ To verify this identity empirically, we simulate $T=80$ independent training set
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.66\linewidth]{../figures/act1_bias_variance.png}
+  \includegraphics[width=0.51\linewidth]{../figures/act1_bias_variance.png}
   \caption{Activity~1: (a) underfitting ($d=1$), balanced ($d=5$), and overfitting ($d=15$) fits; (b) 80-trial empirical decomposition.}
   \label{fig:bv}
 \end{figure}
@@ -62,7 +64,7 @@ On $n=240$ noisy samples of $f(x)$ ($65\%/35\%$ train/test split, $\sigma=0.50$)
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.66\linewidth]{../figures/act2_bagging_vs_boosting.png}
+  \includegraphics[width=0.51\linewidth]{../figures/act2_bagging_vs_boosting.png}
   \caption{Activity~2a: (a) 40 parallel bootstrap trees and their smooth bagged average; (b) sequential GBDT stages vs.\ AdaBoost.}
   \label{fig:bagboost}
 \end{figure}
@@ -72,7 +74,7 @@ On \texttt{make\_\allowbreak{}moons} ($n=600$, noise $=0.28$), Figure~\ref{fig:m
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.52\linewidth]{../figures/act2_model_diversity_moons.png}
+  \includegraphics[width=0.40\linewidth]{../figures/act2_model_diversity_moons.png}
   \caption{Activity~2b: decision boundaries of four heterogeneous base models, a zero-diversity homogeneous tree ensemble, and heterogeneous soft voting on \texttt{make\_moons}.}
   \label{fig:moons}
 \end{figure}
@@ -109,7 +111,7 @@ We benchmark four scaled base learners (LR, DT, $k$-NN, calibrated RBF-SVM), thr
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.66\linewidth]{../figures/act3_voting_stacking_benchmark.png}
+  \includegraphics[width=0.51\linewidth]{../figures/act3_voting_stacking_benchmark.png}
   \caption{Activity~3: (a) 5-fold CV accuracy and hold-out F1 across base learners and ensembles; (b) training time.}
   \label{fig:act3}
 \end{figure}

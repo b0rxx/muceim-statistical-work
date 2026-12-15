@@ -1,5 +1,7 @@
 \documentclass[9.5pt]{article}
 \usepackage{../../../shared/paper/icso_paper}
+\linespread{1.02}
+\setlength{\parskip}{2.5pt plus 0.5pt}
 \setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
 \setlength{\intextsep}{5pt plus 1pt minus 1pt}
 \setlength{\floatsep}{5pt plus 1pt minus 1pt}
@@ -33,7 +35,7 @@ Figure~\ref{fig:docker} documents the live container build and execution verifie
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.96\linewidth]{../figures/fig2_docker_container.png}
+  \includegraphics[width=0.73\linewidth]{../figures/fig2_docker_container.png}
   \caption{Verified Docker build and batch execution of \texttt{aquawise-forecast:v2} in \texttt{MODE=dev} on \texttt{meter\_\allowbreak{}data\_\allowbreak{}test.csv} for both Holt--Winters ($0.03\text{ s}$) and the AQUAWISE~v2 recursive ensemble ($0.14\text{ s}$).}
   \label{fig:docker}
 \end{figure}
@@ -98,7 +100,7 @@ Table~\ref{tab:bench} and Figure~\ref{fig:bench} benchmark the two AQUAWISE base
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.95\linewidth]{../figures/fig1_aquawise_benchmark.png}
+  \includegraphics[width=0.74\linewidth]{../figures/fig1_aquawise_benchmark.png}
   \caption{AQUAWISE v2 empirical benchmark: (a) 4-fold rolling-origin RMSE and MAPE across all 7 models ($h=7\text{d}$); (b) final 7-day true recursive forecasts against actual daily water consumption.}
   \label{fig:bench}
 \end{figure}
